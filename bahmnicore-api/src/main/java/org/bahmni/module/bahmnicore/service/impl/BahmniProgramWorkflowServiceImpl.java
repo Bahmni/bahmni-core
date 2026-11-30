@@ -3,11 +3,15 @@ package org.bahmni.module.bahmnicore.service.impl;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.bahmni.module.bahmnicore.dao.PatientStateTransitionReasonDao;
 import org.bahmni.module.bahmnicore.filter.BahmniProgramWorkflowStateFilter;
+import org.bahmni.module.bahmnicore.model.PatientStateTransitionReason;
 import org.bahmni.module.bahmnicore.service.BahmniProgramServiceValidator;
 import org.bahmni.module.bahmnicore.service.BahmniProgramWorkflowService;
+import org.openmrs.Concept;
 import org.openmrs.Encounter;
 import org.openmrs.PatientProgram;
+import org.openmrs.PatientState;
 import org.openmrs.ProgramWorkflow;
 import org.openmrs.ProgramWorkflowState;
 import org.openmrs.api.APIException;
@@ -34,6 +38,8 @@ public class BahmniProgramWorkflowServiceImpl extends ProgramWorkflowServiceImpl
     private List<BahmniProgramServiceValidator> bahmniProgramServiceValidators;
     @Autowired(required = false)
     private BahmniProgramWorkflowStateFilter programWorkflowStateFilter;
+    @Autowired(required = false)
+    private PatientStateTransitionReasonDao patientStateTransitionReasonDao;
     private static final Logger logger =
             LogManager.getLogger(BahmniProgramWorkflowServiceImpl.class);
 
@@ -92,13 +98,31 @@ public class BahmniProgramWorkflowServiceImpl extends ProgramWorkflowServiceImpl
 
     @Override
     public PatientProgram savePatientProgram(PatientProgram patientProgram) throws APIException {
+        return savePatientProgram(patientProgram, null);
+    }
+
+    @Override
+    public PatientProgram savePatientProgram(PatientProgram patientProgram, Concept stateTransitionReason) throws APIException {
+        PatientState addedState = stateTransitionReason == null ? null : findStateBeingAdded(patientProgram);
         preSaveValidation(patientProgram);
         if (patientProgram.getOutcome() != null && patientProgram.getDateCompleted() == null) {
             patientProgram.setDateCompleted(new Date());
         }
         PatientProgram bahmniPatientProgram = super.savePatientProgram(patientProgram);
+        if (addedState != null) {
+            patientStateTransitionReasonDao.save(new PatientStateTransitionReason(addedState, stateTransitionReason));
+        }
         createEpisodeIfRequired(bahmniPatientProgram);
         return bahmniPatientProgram;
+    }
+
+    private PatientState findStateBeingAdded(PatientProgram patientProgram) {
+        for (PatientState state : patientProgram.getStates()) {
+            if (state.getPatientStateId() == null) {
+                return state;
+            }
+        }
+        return null;
     }
 
     private void preSaveValidation(PatientProgram patientProgram) {

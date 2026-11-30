@@ -245,6 +245,12 @@
         </property>
     </bean>
 
+    <bean id="patientStateTransitionReasonDao" class="org.bahmni.module.bahmnicore.dao.impl.PatientStateTransitionReasonDaoImpl">
+        <property name="sessionFactory">
+            <ref bean="sessionFactory"/>
+        </property>
+    </bean>
+
     <bean id="noteService" class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
         <property name="transactionManager">
             <ref bean="transactionManager"/>

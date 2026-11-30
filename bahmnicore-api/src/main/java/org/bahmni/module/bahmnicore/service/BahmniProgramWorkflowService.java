@@ -1,5 +1,6 @@
 package org.bahmni.module.bahmnicore.service;
 
+import org.openmrs.Concept;
 import org.openmrs.Encounter;
 import org.openmrs.PatientProgram;
 import org.openmrs.ProgramWorkflowState;
@@ -20,4 +21,7 @@ public interface BahmniProgramWorkflowService extends ProgramWorkflowService {
     @Authorized({"View Patient Programs"})
     List<ProgramWorkflowState> getAllowedStatesForProgram(PatientProgram program);
 
+    @Transactional
+    @Authorized({"Add Patient Programs", "Edit Patient Programs"})
+    PatientProgram savePatientProgram(PatientProgram patientProgram, Concept stateTransitionReason);
 }

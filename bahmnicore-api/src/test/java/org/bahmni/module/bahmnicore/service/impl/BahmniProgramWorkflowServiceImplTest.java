@@ -1,16 +1,20 @@
 package org.bahmni.module.bahmnicore.service.impl;
 
+import org.bahmni.module.bahmnicore.dao.PatientStateTransitionReasonDao;
 import org.bahmni.module.bahmnicore.filter.BahmniProgramWorkflowStateFilter;
+import org.bahmni.module.bahmnicore.model.PatientStateTransitionReason;
 import org.openmrs.ProgramAttributeType;
 import org.bahmni.module.bahmnicore.service.BahmniProgramWorkflowService;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.openmrs.Concept;
 import org.openmrs.Patient;
 import org.openmrs.PatientProgram;
+import org.openmrs.PatientState;
 import org.openmrs.Program;
 import org.openmrs.ProgramWorkflow;
 import org.openmrs.ProgramWorkflowState;
@@ -33,6 +37,8 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Matchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,12 +57,45 @@ public class BahmniProgramWorkflowServiceImplTest {
     @Mock
     private PatientProgram patientProgram;
 
+    @Mock
+    private PatientStateTransitionReasonDao patientStateTransitionReasonDao;
+
     private Integer sampleId = 1234;
     private String sampleUuid = "a1b2c3";
 
     @Before
     public void before() {
         bahmniProgramWorkflowService = new BahmniProgramWorkflowServiceImpl(bahmniProgramWorkflowDAO, episodeService);
+        setField(bahmniProgramWorkflowService, "patientStateTransitionReasonDao", patientStateTransitionReasonDao);
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private PatientProgram programWithStates(PatientState... states) {
+        PatientProgram program = new PatientProgram();
+        program.setPatient(new Patient());
+        program.setProgram(new Program());
+        for (PatientState state : states) {
+            program.getStates().add(state);
+        }
+        when(bahmniProgramWorkflowDAO.savePatientProgram(program)).thenReturn(program);
+        return program;
+    }
+
+    // Core refuses to save a state that has no workflow state, so every state here has one.
+    private PatientState stateWithId(Integer id) {
+        PatientState state = new PatientState();
+        state.setState(new ProgramWorkflowState());
+        state.setPatientStateId(id);
+        return state;
     }
 
     @Test
@@ -126,6 +165,51 @@ public class BahmniProgramWorkflowServiceImplTest {
 
         verify(episodeService, times(0)).save(any(Episode.class));
         verify(bahmniProgramWorkflowDAO).savePatientProgram(patientProgram);
+    }
+
+    @Test
+    public void shouldRecordTheReasonAgainstTheStateTheSaveAdds() {
+        PatientState existing = stateWithId(1);
+        PatientState added = stateWithId(null);
+        PatientProgram program = programWithStates(existing, added);
+        Concept reason = new Concept();
+
+        bahmniProgramWorkflowService.savePatientProgram(program, reason);
+
+        ArgumentCaptor<PatientStateTransitionReason> captor = ArgumentCaptor.forClass(PatientStateTransitionReason.class);
+        verify(patientStateTransitionReasonDao).save(captor.capture());
+        assertThat(captor.getValue().getPatientState(), is(equalTo(added)));
+        assertThat(captor.getValue().getReason(), is(equalTo(reason)));
+    }
+
+    @Test
+    public void shouldRecordTheReasonOnlyAfterTheProgramIsSaved() {
+        PatientProgram program = programWithStates(stateWithId(null));
+
+        bahmniProgramWorkflowService.savePatientProgram(program, new Concept());
+
+        InOrder order = inOrder(bahmniProgramWorkflowDAO, patientStateTransitionReasonDao);
+        order.verify(bahmniProgramWorkflowDAO).savePatientProgram(program);
+        order.verify(patientStateTransitionReasonDao).save(any(PatientStateTransitionReason.class));
+    }
+
+    @Test
+    public void shouldNotRecordAReasonWhenNoneIsGiven() {
+        PatientProgram program = programWithStates(stateWithId(null));
+
+        bahmniProgramWorkflowService.savePatientProgram(program, null);
+        bahmniProgramWorkflowService.savePatientProgram(program);
+
+        verify(patientStateTransitionReasonDao, never()).save(any(PatientStateTransitionReason.class));
+    }
+
+    @Test
+    public void shouldNotRecordAReasonWhenTheSaveAddsNoState() {
+        PatientProgram program = programWithStates(stateWithId(1), stateWithId(2));
+
+        bahmniProgramWorkflowService.savePatientProgram(program, new Concept());
+
+        verify(patientStateTransitionReasonDao, never()).save(any(PatientStateTransitionReason.class));
     }
 
     @Test

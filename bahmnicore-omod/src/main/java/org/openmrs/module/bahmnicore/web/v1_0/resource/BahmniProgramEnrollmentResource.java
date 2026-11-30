@@ -2,6 +2,7 @@ package org.openmrs.module.bahmnicore.web.v1_0.resource;
 
 
 import org.bahmni.module.bahmnicore.service.BahmniProgramWorkflowService;
+import org.openmrs.Concept;
 import org.openmrs.Patient;
 import org.openmrs.PatientIdentifier;
 import org.openmrs.PatientProgram;
@@ -49,6 +50,19 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
     public static Collection<PatientProgramAttribute> getAttributes(PatientProgram instance) {
         return instance.getActiveAttributes();
     }
+
+    private static final ThreadLocal<Concept> STATE_TRANSITION_REASON = new ThreadLocal<Concept>();
+
+    @PropertySetter("stateTransitionReason")
+    public static void setStateTransitionReason(PatientProgram instance, Concept reason) {
+        STATE_TRANSITION_REASON.set(reason);
+    }
+
+    @PropertyGetter("stateTransitionReason")
+    public static Concept getStateTransitionReason(PatientProgram instance) {
+        return null;
+    }
+
     @PropertyGetter("episodeUuid")
     public static String getEpisodeUuid(PatientProgram instance) {
         return getEpisodeUuidForPatientProgram(instance);
@@ -104,6 +118,7 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         DelegatingResourceDescription delegatingResourceDescription = super.getUpdatableProperties();
         delegatingResourceDescription.addProperty("attributes");
         delegatingResourceDescription.addProperty("voidReason");
+        delegatingResourceDescription.addProperty("stateTransitionReason");
         return delegatingResourceDescription;
     }
 
@@ -127,7 +142,9 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
     }
 
     public PatientProgram save(PatientProgram delegate) {
-        return Context.getService(BahmniProgramWorkflowService.class).savePatientProgram(delegate);
+        Concept stateTransitionReason = STATE_TRANSITION_REASON.get();
+        STATE_TRANSITION_REASON.remove();
+        return Context.getService(BahmniProgramWorkflowService.class).savePatientProgram(delegate, stateTransitionReason);
     }
 
     protected PageableResult doSearch(RequestContext context) {
