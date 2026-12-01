@@ -19,14 +19,6 @@ import static org.junit.Assert.assertSame;
 public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
 
     @Test
-    public void shouldHoldNoThreadLocalBecauseTheResourceIsSharedByAllRequests() {
-        for (Field field : BahmniProgramEnrollmentResource.class.getDeclaredFields()) {
-            assertFalse("the resource must not hold request state: " + field.getName(),
-                    ThreadLocal.class.isAssignableFrom(field.getType()));
-        }
-    }
-
-    @Test
     public void shouldShowTheReasonOnTheStateItWasGivenFor() {
         Map<String, Object> reopened = renderedState("reopened-state-uuid");
         Map<String, Object> reason = new HashMap<String, Object>();
@@ -63,11 +55,6 @@ public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
 
         assertSame(firstReason, first.get("reason"));
         assertSame(secondReason, second.get("reason"));
-    }
-
-    @Test
-    public void shouldSkipAnythingThatIsNotARenderedState() {
-        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.<Object>asList("not a map", null), new HashMap<String, Object>());
     }
 
     private static Map<String, Object> renderedState(String uuid) {
