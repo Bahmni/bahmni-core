@@ -171,10 +171,6 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         return concept;
     }
 
-    /**
-     * Shows each state with the reason given for the transition that created it, as "reason". Core renders the
-     * states and knows nothing of reasons, so they are added to its output, from one query for the whole program.
-     */
     @Override
     public SimpleObject asRepresentation(PatientProgram program, Representation representation) throws ConversionException {
         SimpleObject output = super.asRepresentation(program, representation);
@@ -189,7 +185,6 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         return output;
     }
 
-    // A state with no reason is left as it is.
     static void addReasonsToStates(List<?> states, Map<String, Object> reasonsByStateUuid) {
         for (Object state : states) {
             if (state instanceof Map) {

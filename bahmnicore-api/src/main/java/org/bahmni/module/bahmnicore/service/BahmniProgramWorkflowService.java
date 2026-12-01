@@ -27,9 +27,6 @@ public interface BahmniProgramWorkflowService extends ProgramWorkflowService {
     @Authorized({"Add Patient Programs", "Edit Patient Programs"})
     void saveStateTransitionReason(PatientState patientState, Concept reason);
 
-    /**
-     * The reasons given for the transitions of a program, by the uuid of the state each one created.
-     */
     @Transactional(readOnly = true)
     @Authorized({"View Patient Programs"})
     Map<String, Concept> getStateTransitionReasons(PatientProgram patientProgram);

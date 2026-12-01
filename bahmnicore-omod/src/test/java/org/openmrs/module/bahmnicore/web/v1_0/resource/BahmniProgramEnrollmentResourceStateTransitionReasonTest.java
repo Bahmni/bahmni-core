@@ -14,9 +14,6 @@ import java.lang.reflect.Field;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
-// Same setup as BahmniProgramEnrollmentResourceIdentifiersTest. update(), which reads the program and the reason
-// concept through Context, is not tested here: mocking Context breaks other tests in this module, because its static
-// initialisation starts log4j, which fails outside a running server.
 @RunWith(PowerMockRunner.class)
 @SuppressStaticInitializationFor("org.openmrs.module.webservices.rest.web.RestConstants")
 public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
