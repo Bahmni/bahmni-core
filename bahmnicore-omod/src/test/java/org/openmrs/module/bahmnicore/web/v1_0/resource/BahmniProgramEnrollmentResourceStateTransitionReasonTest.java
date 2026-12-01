@@ -1,85 +1,81 @@
 package org.openmrs.module.bahmnicore.web.v1_0.resource;
 
-import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.openmrs.Concept;
-import org.openmrs.PatientProgram;
 import org.powermock.core.classloader.annotations.SuppressStaticInitializationFor;
 import org.powermock.modules.junit4.PowerMockRunner;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.lang.reflect.Field;
-import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
+// Same setup as BahmniProgramEnrollmentResourceIdentifiersTest. update(), which reads the program and the reason
+// concept through Context, is not tested here: mocking Context breaks other tests in this module, because its static
+// initialisation starts log4j, which fails outside a running server.
 @RunWith(PowerMockRunner.class)
 @SuppressStaticInitializationFor("org.openmrs.module.webservices.rest.web.RestConstants")
 public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
 
-    @After
-    public void clearTheReasonLeftOnThisThread() throws Exception {
-        reasonHolder().remove();
+    @Test
+    public void shouldHoldNoThreadLocalBecauseTheResourceIsSharedByAllRequests() {
+        for (Field field : BahmniProgramEnrollmentResource.class.getDeclaredFields()) {
+            assertFalse("the resource must not hold request state: " + field.getName(),
+                    ThreadLocal.class.isAssignableFrom(field.getType()));
+        }
     }
 
     @Test
-    public void shouldHaveNoCurrentValueSoTheFrameworkAlwaysAppliesTheReason() {
-        assertNull(BahmniProgramEnrollmentResource.getStateTransitionReason(new PatientProgram()));
+    public void shouldShowTheReasonOnTheStateItWasGivenFor() {
+        Map<String, Object> reopened = renderedState("reopened-state-uuid");
+        Map<String, Object> reason = new HashMap<String, Object>();
+        reason.put("uuid", "reason-uuid");
+        reason.put("display", "Data entry error");
+
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(reopened),
+                Collections.<String, Object>singletonMap("reopened-state-uuid", reason));
+
+        assertSame(reason, reopened.get("reason"));
     }
 
     @Test
-    public void shouldKeepTheReasonSentWithTheRequestUntilSaveTakesIt() throws Exception {
-        Concept reason = new Concept();
+    public void shouldLeaveAStateWithoutAReasonAsItIs() {
+        Map<String, Object> finalized = renderedState("finalized-state-uuid");
 
-        BahmniProgramEnrollmentResource.setStateTransitionReason(new PatientProgram(), reason);
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(finalized),
+                Collections.<String, Object>singletonMap("reopened-state-uuid", new HashMap<String, Object>()));
 
-        assertSame(reason, reasonHolder().get());
+        assertFalse(finalized.containsKey("reason"));
     }
 
     @Test
-    public void shouldReplaceTheReasonWhenTheSetterRunsAgainOnTheSameThread() throws Exception {
-        Concept first = new Concept();
-        Concept second = new Concept();
+    public void shouldGiveEachStateItsOwnReason() {
+        Map<String, Object> first = renderedState("first-state-uuid");
+        Map<String, Object> second = renderedState("second-state-uuid");
+        Map<String, Object> firstReason = Collections.<String, Object>singletonMap("display", "Data entry error");
+        Map<String, Object> secondReason = Collections.<String, Object>singletonMap("display", "Cancelled in error");
+        Map<String, Object> reasons = new HashMap<String, Object>();
+        reasons.put("first-state-uuid", firstReason);
+        reasons.put("second-state-uuid", secondReason);
 
-        BahmniProgramEnrollmentResource.setStateTransitionReason(new PatientProgram(), first);
-        BahmniProgramEnrollmentResource.setStateTransitionReason(new PatientProgram(), second);
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(first, second), reasons);
 
-        assertSame(second, reasonHolder().get());
+        assertSame(firstReason, first.get("reason"));
+        assertSame(secondReason, second.get("reason"));
     }
 
     @Test
-    public void shouldKeepTheReasonOfOneRequestFromAnotherThread() throws Exception {
-        BahmniProgramEnrollmentResource.setStateTransitionReason(new PatientProgram(), new Concept());
-
-        AtomicReference<Object> seenByOtherThread = new AtomicReference<Object>(new Object());
-        Thread otherRequest = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    seenByOtherThread.set(reasonHolder().get());
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            }
-        });
-        otherRequest.start();
-        otherRequest.join();
-
-        assertNull(seenByOtherThread.get());
+    public void shouldSkipAnythingThatIsNotARenderedState() {
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.<Object>asList("not a map", null), new HashMap<String, Object>());
     }
 
-    @Test
-    public void shouldNotShowTheStoredReasonThroughTheGetter() {
-        BahmniProgramEnrollmentResource.setStateTransitionReason(new PatientProgram(), new Concept());
-
-        assertNull(BahmniProgramEnrollmentResource.getStateTransitionReason(new PatientProgram()));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ThreadLocal<Concept> reasonHolder() throws Exception {
-        Field field = BahmniProgramEnrollmentResource.class.getDeclaredField("STATE_TRANSITION_REASON");
-        field.setAccessible(true);
-        return (ThreadLocal<Concept>) field.get(null);
+    private static Map<String, Object> renderedState(String uuid) {
+        Map<String, Object> state = new HashMap<String, Object>();
+        state.put("uuid", uuid);
+        return state;
     }
 }

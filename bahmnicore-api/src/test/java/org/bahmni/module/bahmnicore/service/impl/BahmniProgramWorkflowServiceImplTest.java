@@ -9,7 +9,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.openmrs.Concept;
 import org.openmrs.Patient;
@@ -37,7 +36,6 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Matchers.any;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -168,48 +166,62 @@ public class BahmniProgramWorkflowServiceImplTest {
     }
 
     @Test
-    public void shouldRecordTheReasonAgainstTheStateTheSaveAdds() {
-        PatientState existing = stateWithId(1);
-        PatientState added = stateWithId(null);
-        PatientProgram program = programWithStates(existing, added);
+    public void shouldRecordTheReasonAgainstTheGivenState() {
+        PatientState state = stateWithId(56);
         Concept reason = new Concept();
 
-        bahmniProgramWorkflowService.savePatientProgram(program, reason);
+        bahmniProgramWorkflowService.saveStateTransitionReason(state, reason);
 
         ArgumentCaptor<PatientStateTransitionReason> captor = ArgumentCaptor.forClass(PatientStateTransitionReason.class);
         verify(patientStateTransitionReasonDao).save(captor.capture());
-        assertThat(captor.getValue().getPatientState(), is(equalTo(added)));
+        assertThat(captor.getValue().getPatientState(), is(equalTo(state)));
         assertThat(captor.getValue().getReason(), is(equalTo(reason)));
     }
 
     @Test
-    public void shouldRecordTheReasonOnlyAfterTheProgramIsSaved() {
-        PatientProgram program = programWithStates(stateWithId(null));
+    public void shouldRecordOneRowForEachCall() {
+        bahmniProgramWorkflowService.saveStateTransitionReason(stateWithId(56), new Concept());
+        bahmniProgramWorkflowService.saveStateTransitionReason(stateWithId(57), new Concept());
 
-        bahmniProgramWorkflowService.savePatientProgram(program, new Concept());
-
-        InOrder order = inOrder(bahmniProgramWorkflowDAO, patientStateTransitionReasonDao);
-        order.verify(bahmniProgramWorkflowDAO).savePatientProgram(program);
-        order.verify(patientStateTransitionReasonDao).save(any(PatientStateTransitionReason.class));
+        verify(patientStateTransitionReasonDao, times(2)).save(any(PatientStateTransitionReason.class));
     }
 
     @Test
-    public void shouldNotRecordAReasonWhenNoneIsGiven() {
+    public void shouldNotRecordAnythingWhenAProgramIsSaved() {
         PatientProgram program = programWithStates(stateWithId(null));
 
-        bahmniProgramWorkflowService.savePatientProgram(program, null);
         bahmniProgramWorkflowService.savePatientProgram(program);
 
+        verify(bahmniProgramWorkflowDAO).savePatientProgram(program);
         verify(patientStateTransitionReasonDao, never()).save(any(PatientStateTransitionReason.class));
     }
 
     @Test
-    public void shouldNotRecordAReasonWhenTheSaveAddsNoState() {
-        PatientProgram program = programWithStates(stateWithId(1), stateWithId(2));
+    public void shouldReadTheReasonsOfAProgramByTheUuidOfTheStateEachOneCreated() {
+        PatientState first = stateWithId(1);
+        first.setUuid("first-state-uuid");
+        PatientState second = stateWithId(2);
+        second.setUuid("second-state-uuid");
+        Concept firstReason = new Concept();
+        Concept secondReason = new Concept();
+        PatientProgram program = programWithStates(first, second);
+        when(patientStateTransitionReasonDao.getByPatientProgram(program)).thenReturn(Arrays.asList(
+                new PatientStateTransitionReason(first, firstReason),
+                new PatientStateTransitionReason(second, secondReason)));
 
-        bahmniProgramWorkflowService.savePatientProgram(program, new Concept());
+        java.util.Map<String, Concept> reasons = bahmniProgramWorkflowService.getStateTransitionReasons(program);
 
-        verify(patientStateTransitionReasonDao, never()).save(any(PatientStateTransitionReason.class));
+        assertThat(reasons.size(), is(2));
+        assertThat(reasons.get("first-state-uuid"), is(equalTo(firstReason)));
+        assertThat(reasons.get("second-state-uuid"), is(equalTo(secondReason)));
+    }
+
+    @Test
+    public void shouldReadNoReasonsForAProgramThatHasNone() {
+        PatientProgram program = programWithStates(stateWithId(1));
+        when(patientStateTransitionReasonDao.getByPatientProgram(program)).thenReturn(java.util.Collections.<PatientStateTransitionReason>emptyList());
+
+        assertTrue(bahmniProgramWorkflowService.getStateTransitionReasons(program).isEmpty());
     }
 
     @Test

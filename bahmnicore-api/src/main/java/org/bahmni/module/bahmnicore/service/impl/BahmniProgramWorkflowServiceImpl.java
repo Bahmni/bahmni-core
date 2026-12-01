@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -98,31 +100,27 @@ public class BahmniProgramWorkflowServiceImpl extends ProgramWorkflowServiceImpl
 
     @Override
     public PatientProgram savePatientProgram(PatientProgram patientProgram) throws APIException {
-        return savePatientProgram(patientProgram, null);
-    }
-
-    @Override
-    public PatientProgram savePatientProgram(PatientProgram patientProgram, Concept stateTransitionReason) throws APIException {
-        PatientState addedState = stateTransitionReason == null ? null : findStateBeingAdded(patientProgram);
         preSaveValidation(patientProgram);
         if (patientProgram.getOutcome() != null && patientProgram.getDateCompleted() == null) {
             patientProgram.setDateCompleted(new Date());
         }
         PatientProgram bahmniPatientProgram = super.savePatientProgram(patientProgram);
-        if (addedState != null) {
-            patientStateTransitionReasonDao.save(new PatientStateTransitionReason(addedState, stateTransitionReason));
-        }
         createEpisodeIfRequired(bahmniPatientProgram);
         return bahmniPatientProgram;
     }
 
-    private PatientState findStateBeingAdded(PatientProgram patientProgram) {
-        for (PatientState state : patientProgram.getStates()) {
-            if (state.getPatientStateId() == null) {
-                return state;
-            }
+    @Override
+    public void saveStateTransitionReason(PatientState patientState, Concept reason) {
+        patientStateTransitionReasonDao.save(new PatientStateTransitionReason(patientState, reason));
+    }
+
+    @Override
+    public Map<String, Concept> getStateTransitionReasons(PatientProgram patientProgram) {
+        Map<String, Concept> reasons = new HashMap<>();
+        for (PatientStateTransitionReason reason : patientStateTransitionReasonDao.getByPatientProgram(patientProgram)) {
+            reasons.put(reason.getPatientState().getUuid(), reason.getReason());
         }
-        return null;
+        return reasons;
     }
 
     private void preSaveValidation(PatientProgram patientProgram) {

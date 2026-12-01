@@ -7,12 +7,15 @@ import org.openmrs.Patient;
 import org.openmrs.PatientIdentifier;
 import org.openmrs.PatientProgram;
 import org.openmrs.PatientProgramAttribute;
+import org.openmrs.PatientState;
 import org.openmrs.Program;
 import org.openmrs.ProgramWorkflowState;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.episodes.Episode;
 import org.openmrs.module.episodes.service.EpisodeService;
+import org.openmrs.module.webservices.rest.web.ConversionUtil;
+import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.PropertyGetter;
@@ -26,10 +29,16 @@ import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.resource.impl.EmptySearchResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
+import org.openmrs.module.webservices.rest.web.response.ConversionException;
+import org.openmrs.module.webservices.rest.web.response.ObjectNotFoundException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_10.ProgramEnrollmentResource1_10;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
@@ -49,18 +58,6 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
     @PropertyGetter("attributes")
     public static Collection<PatientProgramAttribute> getAttributes(PatientProgram instance) {
         return instance.getActiveAttributes();
-    }
-
-    private static final ThreadLocal<Concept> STATE_TRANSITION_REASON = new ThreadLocal<Concept>();
-
-    @PropertySetter("stateTransitionReason")
-    public static void setStateTransitionReason(PatientProgram instance, Concept reason) {
-        STATE_TRANSITION_REASON.set(reason);
-    }
-
-    @PropertyGetter("stateTransitionReason")
-    public static Concept getStateTransitionReason(PatientProgram instance) {
-        return null;
     }
 
     @PropertyGetter("episodeUuid")
@@ -118,7 +115,6 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         DelegatingResourceDescription delegatingResourceDescription = super.getUpdatableProperties();
         delegatingResourceDescription.addProperty("attributes");
         delegatingResourceDescription.addProperty("voidReason");
-        delegatingResourceDescription.addProperty("stateTransitionReason");
         return delegatingResourceDescription;
     }
 
@@ -141,10 +137,74 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         return Arrays.asList("attributes");
     }
 
+    @Override
+    public Object update(String uuid, SimpleObject propertiesToUpdate, RequestContext context) throws ResponseException {
+        Concept reason = takeReasonOfPostedState(propertiesToUpdate);
+        Set<PatientState> statesBefore = new HashSet<PatientState>(getByUniqueId(uuid).getStates());
+
+        Object updated = super.update(uuid, propertiesToUpdate, context);
+
+        if (reason != null) {
+            for (PatientState state : getByUniqueId(uuid).getStates()) {
+                if (!statesBefore.contains(state)) {
+                    Context.getService(BahmniProgramWorkflowService.class).saveStateTransitionReason(state, reason);
+                }
+            }
+        }
+        return updated;
+    }
+
+    private Concept takeReasonOfPostedState(SimpleObject propertiesToUpdate) {
+        Object states = propertiesToUpdate.get("states");
+        if (!(states instanceof List) || ((List<?>) states).isEmpty()) {
+            return null;
+        }
+        Map<?, ?> postedState = (Map<?, ?>) ((List<?>) states).get(0);
+        Object reason = postedState.remove("reason");
+        if (reason == null) {
+            return null;
+        }
+        Concept concept = Context.getConceptService().getConceptByUuid((String) reason);
+        if (concept == null) {
+            throw new ObjectNotFoundException();
+        }
+        return concept;
+    }
+
+    /**
+     * Shows each state with the reason given for the transition that created it, as "reason". Core renders the
+     * states and knows nothing of reasons, so they are added to its output, from one query for the whole program.
+     */
+    @Override
+    public SimpleObject asRepresentation(PatientProgram program, Representation representation) throws ConversionException {
+        SimpleObject output = super.asRepresentation(program, representation);
+        Object states = output.get("states");
+        if (states instanceof List) {
+            Map<String, Object> reasonsByStateUuid = new HashMap<String, Object>();
+            for (Map.Entry<String, Concept> entry : Context.getService(BahmniProgramWorkflowService.class).getStateTransitionReasons(program).entrySet()) {
+                reasonsByStateUuid.put(entry.getKey(), ConversionUtil.convertToRepresentation(entry.getValue(), Representation.REF));
+            }
+            addReasonsToStates((List<?>) states, reasonsByStateUuid);
+        }
+        return output;
+    }
+
+    // A state with no reason is left as it is.
+    static void addReasonsToStates(List<?> states, Map<String, Object> reasonsByStateUuid) {
+        for (Object state : states) {
+            if (state instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> renderedState = (Map<String, Object>) state;
+                Object reason = reasonsByStateUuid.get(renderedState.get("uuid"));
+                if (reason != null) {
+                    renderedState.put("reason", reason);
+                }
+            }
+        }
+    }
+
     public PatientProgram save(PatientProgram delegate) {
-        Concept stateTransitionReason = STATE_TRANSITION_REASON.get();
-        STATE_TRANSITION_REASON.remove();
-        return Context.getService(BahmniProgramWorkflowService.class).savePatientProgram(delegate, stateTransitionReason);
+        return Context.getService(BahmniProgramWorkflowService.class).savePatientProgram(delegate);
     }
 
     protected PageableResult doSearch(RequestContext context) {

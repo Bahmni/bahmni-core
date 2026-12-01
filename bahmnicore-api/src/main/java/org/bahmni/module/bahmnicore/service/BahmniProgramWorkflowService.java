@@ -3,6 +3,7 @@ package org.bahmni.module.bahmnicore.service;
 import org.openmrs.Concept;
 import org.openmrs.Encounter;
 import org.openmrs.PatientProgram;
+import org.openmrs.PatientState;
 import org.openmrs.ProgramWorkflowState;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.ProgramWorkflowService;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 public interface BahmniProgramWorkflowService extends ProgramWorkflowService {
 
@@ -23,5 +25,12 @@ public interface BahmniProgramWorkflowService extends ProgramWorkflowService {
 
     @Transactional
     @Authorized({"Add Patient Programs", "Edit Patient Programs"})
-    PatientProgram savePatientProgram(PatientProgram patientProgram, Concept stateTransitionReason);
+    void saveStateTransitionReason(PatientState patientState, Concept reason);
+
+    /**
+     * The reasons given for the transitions of a program, by the uuid of the state each one created.
+     */
+    @Transactional(readOnly = true)
+    @Authorized({"View Patient Programs"})
+    Map<String, Concept> getStateTransitionReasons(PatientProgram patientProgram);
 }
