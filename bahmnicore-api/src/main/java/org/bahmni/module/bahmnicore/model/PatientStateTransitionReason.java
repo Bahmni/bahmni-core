@@ -1,10 +1,14 @@
 package org.bahmni.module.bahmnicore.model;
 
-import org.openmrs.BaseOpenmrsData;
 import org.openmrs.Concept;
 import org.openmrs.PatientState;
 
-public class PatientStateTransitionReason extends BaseOpenmrsData {
+/**
+ * Why a patient program moved to a state: the reason given for the transition that created the
+ * {@link PatientState}. Nothing manages these reasons yet, so this is a plain row with no uuid, audit or
+ * void columns.
+ */
+public class PatientStateTransitionReason {
 
     private Integer id;
 
@@ -13,22 +17,17 @@ public class PatientStateTransitionReason extends BaseOpenmrsData {
     private Concept reason;
 
     public PatientStateTransitionReason() {
-        super();
-        setVoided(false);
     }
 
     public PatientStateTransitionReason(PatientState patientState, Concept reason) {
-        this();
         this.patientState = patientState;
         this.reason = reason;
     }
 
-    @Override
     public Integer getId() {
         return id;
     }
 
-    @Override
     public void setId(Integer id) {
         this.id = id;
     }

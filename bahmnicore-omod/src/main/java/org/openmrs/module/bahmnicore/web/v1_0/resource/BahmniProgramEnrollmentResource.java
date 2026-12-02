@@ -11,6 +11,7 @@ import org.openmrs.PatientState;
 import org.openmrs.Program;
 import org.openmrs.ProgramWorkflowState;
 import org.openmrs.api.PatientService;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.episodes.Episode;
 import org.openmrs.module.episodes.service.EpisodeService;
@@ -30,9 +31,10 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceD
 import org.openmrs.module.webservices.rest.web.resource.impl.EmptySearchResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
 import org.openmrs.module.webservices.rest.web.response.ConversionException;
-import org.openmrs.module.webservices.rest.web.response.ObjectNotFoundException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_10.ProgramEnrollmentResource1_10;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -140,18 +142,23 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
     @Override
     public Object update(String uuid, SimpleObject propertiesToUpdate, RequestContext context) throws ResponseException {
         Concept reason = takeReasonOfPostedState(propertiesToUpdate);
-        Set<PatientState> statesBefore = new HashSet<PatientState>(getByUniqueId(uuid).getStates());
+        if (reason == null) {
+            return super.update(uuid, propertiesToUpdate, context);
+        }
+        PlatformTransactionManager transactionManager =
+                Context.getRegisteredComponent("transactionManager", PlatformTransactionManager.class);
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            Set<PatientState> statesBefore = new HashSet<PatientState>(getByUniqueId(uuid).getStates());
 
-        Object updated = super.update(uuid, propertiesToUpdate, context);
+            Object updated = super.update(uuid, propertiesToUpdate, context);
 
-        if (reason != null) {
             for (PatientState state : getByUniqueId(uuid).getStates()) {
                 if (!statesBefore.contains(state)) {
                     Context.getService(BahmniProgramWorkflowService.class).saveStateTransitionReason(state, reason);
                 }
             }
-        }
-        return updated;
+            return updated;
+        });
     }
 
     private Concept takeReasonOfPostedState(SimpleObject propertiesToUpdate) {
@@ -166,7 +173,7 @@ public class BahmniProgramEnrollmentResource extends ProgramEnrollmentResource1_
         }
         Concept concept = Context.getConceptService().getConceptByUuid((String) reason);
         if (concept == null) {
-            throw new ObjectNotFoundException();
+            throw new ValidationException("No concept with uuid " + reason);
         }
         return concept;
     }

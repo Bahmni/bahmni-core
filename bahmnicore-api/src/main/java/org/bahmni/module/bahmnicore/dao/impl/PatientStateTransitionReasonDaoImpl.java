@@ -29,7 +29,6 @@ public class PatientStateTransitionReasonDaoImpl implements PatientStateTransiti
                 .createCriteria(PatientStateTransitionReason.class, "reason")
                 .createAlias("reason.patientState", "state")
                 .add(Restrictions.eq("state.patientProgram", patientProgram))
-                .add(Restrictions.eq("reason.voided", false))
                 .list();
     }
 }
