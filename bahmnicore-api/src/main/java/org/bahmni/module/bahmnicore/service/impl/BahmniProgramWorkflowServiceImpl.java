@@ -3,11 +3,15 @@ package org.bahmni.module.bahmnicore.service.impl;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.bahmni.module.bahmnicore.dao.PatientStateTransitionReasonDao;
 import org.bahmni.module.bahmnicore.filter.BahmniProgramWorkflowStateFilter;
+import org.bahmni.module.bahmnicore.model.PatientStateTransitionReason;
 import org.bahmni.module.bahmnicore.service.BahmniProgramServiceValidator;
 import org.bahmni.module.bahmnicore.service.BahmniProgramWorkflowService;
+import org.openmrs.Concept;
 import org.openmrs.Encounter;
 import org.openmrs.PatientProgram;
+import org.openmrs.PatientState;
 import org.openmrs.ProgramWorkflow;
 import org.openmrs.ProgramWorkflowState;
 import org.openmrs.api.APIException;
@@ -22,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -34,6 +40,8 @@ public class BahmniProgramWorkflowServiceImpl extends ProgramWorkflowServiceImpl
     private List<BahmniProgramServiceValidator> bahmniProgramServiceValidators;
     @Autowired(required = false)
     private BahmniProgramWorkflowStateFilter programWorkflowStateFilter;
+    @Autowired(required = false)
+    private PatientStateTransitionReasonDao patientStateTransitionReasonDao;
     private static final Logger logger =
             LogManager.getLogger(BahmniProgramWorkflowServiceImpl.class);
 
@@ -99,6 +107,20 @@ public class BahmniProgramWorkflowServiceImpl extends ProgramWorkflowServiceImpl
         PatientProgram bahmniPatientProgram = super.savePatientProgram(patientProgram);
         createEpisodeIfRequired(bahmniPatientProgram);
         return bahmniPatientProgram;
+    }
+
+    @Override
+    public void saveStateTransitionReason(PatientState patientState, Concept reason) {
+        patientStateTransitionReasonDao.save(new PatientStateTransitionReason(patientState, reason));
+    }
+
+    @Override
+    public Map<String, Concept> getStateTransitionReasons(PatientProgram patientProgram) {
+        Map<String, Concept> reasons = new HashMap<>();
+        for (PatientStateTransitionReason reason : patientStateTransitionReasonDao.getByPatientProgram(patientProgram)) {
+            reasons.put(reason.getPatientState().getUuid(), reason.getReason());
+        }
+        return reasons;
     }
 
     private void preSaveValidation(PatientProgram patientProgram) {
