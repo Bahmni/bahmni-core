@@ -1,9 +1,6 @@
 package org.openmrs.module.bahmnicore.web.v1_0.resource;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.powermock.core.classloader.annotations.SuppressStaticInitializationFor;
-import org.powermock.modules.junit4.PowerMockRunner;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,8 +11,6 @@ import java.lang.reflect.Field;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
-@RunWith(PowerMockRunner.class)
-@SuppressStaticInitializationFor("org.openmrs.module.webservices.rest.web.RestConstants")
 public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
 
     @Test
