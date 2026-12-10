@@ -7640,4 +7640,47 @@ VALUES ('emrapi.sqlSearch.activePatientsWithLabOrders',
         </insert>
     </changeSet>
 
+    <changeSet id="bah-5197-patients-to-transfer-sql-20261112" author="Rohit V">
+        <comment>BAH-5197: Ship emrapi.sqlSearch.patientsToTransfer (legacy observation-based and ADT order-based transfers) used by the bed management transfer tab</comment>
+        <sqlFile path="V1_102_PatientsToTransferSql.sql"/>
+    </changeSet>
+
+    <changeSet id="bah-5197-patients-to-admit-discharge-adt-order-20261112" author="Rohit V">
+        <comment>BAH-5197: Make emrapi.sqlSearch.patientsToAdmit and patientsToDischarge also read ADT Order dispositions, so queues work without the legacy disposition obs</comment>
+        <sqlFile path="V1_103_PatientsToAdmitDischargeAdtOrderSql.sql"/>
+    </changeSet>
+
+    <changeSet id="bahmni-core-patient-state-transition-reason-20261130" author="Jeevananth">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="patient_state_transition_reason"/>
+            </not>
+        </preConditions>
+        <comment>Reason given for a patient program state transition, kept next to the patient_state row the transition created</comment>
+        <createTable tableName="patient_state_transition_reason">
+            <column autoIncrement="true" name="patient_state_transition_reason_id" type="INT">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="patient_state_id" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_concept_id" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="patient_state_transition_reason" baseColumnNames="patient_state_id"
+                                 constraintName="patient_state_transition_reason_state_fk"
+                                 referencedTableName="patient_state" referencedColumnNames="patient_state_id"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="patient_state_transition_reason" baseColumnNames="reason_concept_id"
+                                 constraintName="patient_state_transition_reason_concept_fk"
+                                 referencedTableName="concept" referencedColumnNames="concept_id"/>
+
+        <createIndex tableName="patient_state_transition_reason" indexName="patient_state_transition_reason_state_idx">
+            <column name="patient_state_id"/>
+        </createIndex>
+    </changeSet>
+
 </databaseChangeLog>

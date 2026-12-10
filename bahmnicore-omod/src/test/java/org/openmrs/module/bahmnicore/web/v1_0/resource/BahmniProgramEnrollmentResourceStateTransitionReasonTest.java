@@ -1,0 +1,60 @@
+package org.openmrs.module.bahmnicore.web.v1_0.resource;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.lang.reflect.Field;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+
+public class BahmniProgramEnrollmentResourceStateTransitionReasonTest {
+
+    @Test
+    public void shouldShowTheReasonOnTheStateItWasGivenFor() {
+        Map<String, Object> reopened = renderedState("reopened-state-uuid");
+        Map<String, Object> reason = new HashMap<String, Object>();
+        reason.put("uuid", "reason-uuid");
+        reason.put("display", "Data entry error");
+
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(reopened),
+                Collections.<String, Object>singletonMap("reopened-state-uuid", reason));
+
+        assertSame(reason, reopened.get("reason"));
+    }
+
+    @Test
+    public void shouldLeaveAStateWithoutAReasonAsItIs() {
+        Map<String, Object> finalized = renderedState("finalized-state-uuid");
+
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(finalized),
+                Collections.<String, Object>singletonMap("reopened-state-uuid", new HashMap<String, Object>()));
+
+        assertFalse(finalized.containsKey("reason"));
+    }
+
+    @Test
+    public void shouldGiveEachStateItsOwnReason() {
+        Map<String, Object> first = renderedState("first-state-uuid");
+        Map<String, Object> second = renderedState("second-state-uuid");
+        Map<String, Object> firstReason = Collections.<String, Object>singletonMap("display", "Data entry error");
+        Map<String, Object> secondReason = Collections.<String, Object>singletonMap("display", "Cancelled in error");
+        Map<String, Object> reasons = new HashMap<String, Object>();
+        reasons.put("first-state-uuid", firstReason);
+        reasons.put("second-state-uuid", secondReason);
+
+        BahmniProgramEnrollmentResource.addReasonsToStates(Arrays.asList(first, second), reasons);
+
+        assertSame(firstReason, first.get("reason"));
+        assertSame(secondReason, second.get("reason"));
+    }
+
+    private static Map<String, Object> renderedState(String uuid) {
+        Map<String, Object> state = new HashMap<String, Object>();
+        state.put("uuid", uuid);
+        return state;
+    }
+}
