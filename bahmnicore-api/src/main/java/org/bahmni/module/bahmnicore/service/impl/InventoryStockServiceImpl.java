@@ -1,6 +1,8 @@
 package org.bahmni.module.bahmnicore.service.impl;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bahmni.module.bahmnicore.client.BahmniOdooClient;
@@ -25,7 +27,9 @@ public class InventoryStockServiceImpl implements InventoryStockService {
 
     public InventoryStockServiceImpl(BahmniOdooClient bahmniOdooClient) {
         this.bahmniOdooClient = bahmniOdooClient;
-        this.objectMapper = new ObjectMapper();
+        this.objectMapper = new ObjectMapper()
+                .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     }
 
     @Override
