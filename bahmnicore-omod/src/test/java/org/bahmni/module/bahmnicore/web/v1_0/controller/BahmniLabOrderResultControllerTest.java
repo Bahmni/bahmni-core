@@ -23,20 +23,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class BahmniLabOrderResultControllerTest {
-    
+
     @Mock
     private OrderDao orderDao;
     @Mock
     private LabOrderResultsService labOrderResultsService;
 
+    private BahmniLabOrderResultController controller;
+
     @Before
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
+        controller = new BahmniLabOrderResultController(null, orderDao, labOrderResultsService);
     }
 
     @Test
     public void shouldDelegateRetrievingLabOrderResultsToOrderDao() {
-        BahmniLabOrderResultController controller = new BahmniLabOrderResultController(null, orderDao, labOrderResultsService);
         Patient patient = new Patient();
         Visit visit = new Visit();
         visit.setPatient(patient);

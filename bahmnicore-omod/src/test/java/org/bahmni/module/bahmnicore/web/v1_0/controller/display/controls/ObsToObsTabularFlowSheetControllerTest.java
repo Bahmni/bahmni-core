@@ -86,12 +86,14 @@ public class ObsToObsTabularFlowSheetControllerTest {
     private ConceptMapper conceptMapper = new ConceptMapper();
 
     private MockedStatic<LocaleUtility> localeUtilityMockedStatic;
+    private MockedStatic<Context> contextMockedStatic;
 
     @Before
     public void setUp() throws Exception {
         initMocks(this);
         localeUtilityMockedStatic = Mockito.mockStatic(LocaleUtility.class);
         localeUtilityMockedStatic.when(LocaleUtility::getDefaultLocale).thenReturn(Locale.ENGLISH);
+        contextMockedStatic = Mockito.mockStatic(Context.class, Mockito.CALLS_REAL_METHODS);
         Context.setUserContext(new UserContext(new TestUsernameAuthenticationScheme()));
         obsToObsPivotTableController = new ObsToObsTabularFlowSheetController(bahmniObsService, conceptService,
                 bahmniObservationsToTabularViewMapper, bahmniExtensions, bahmniConceptService,
@@ -101,6 +103,7 @@ public class ObsToObsTabularFlowSheetControllerTest {
     @After
     public void tearDown() {
         localeUtilityMockedStatic.close();
+        contextMockedStatic.close();
     }
 
     // NOTE: The two tests below used to stub/verify the PRIVATE methods getPivotTableByConceptSet/getPivotTableByFormNames

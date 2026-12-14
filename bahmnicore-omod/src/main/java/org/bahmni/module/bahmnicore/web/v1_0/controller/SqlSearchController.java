@@ -30,6 +30,8 @@ public class SqlSearchController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET)
     @ResponseBody
     public List<SimpleObject> search(@RequestParam("q") String query, HttpServletRequest request) throws Exception {
+        // Privileges are enforced per query id by SqlSearchService, since each query id
+        // resolves to a different saved query (see bahmni.sqlSearch.privilegeMap).
         return sqlSearchService.search(query, request.getParameterMap());
     }
 

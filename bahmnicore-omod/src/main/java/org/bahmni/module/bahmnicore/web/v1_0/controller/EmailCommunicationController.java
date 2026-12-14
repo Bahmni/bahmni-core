@@ -11,7 +11,9 @@ import org.apache.http.message.BasicStatusLine;
 import org.bahmni.module.bahmnicore.web.v1_0.contract.BahmniMailContent;
 import org.bahmni.module.communication.model.Recipient;
 import org.bahmni.module.communication.service.CommunicationService;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.openmrs.Patient;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
@@ -36,6 +38,11 @@ public class EmailCommunicationController extends BaseRestController {
     @PostMapping(value = "email")
     @ResponseBody
     public Object sendEmail(@RequestBody BahmniMailContent bahmniMailContent, @PathVariable("patientUuid") String patientUuid) {
+        for (String privilege : new String[]{PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_ORDERS}) {
+            if (!Context.hasPrivilege(privilege)) {
+                throw new APIAuthenticationException("Privileges required: " + privilege);
+            }
+        }
         HttpResponseFactory factory = new DefaultHttpResponseFactory();
         HttpResponse response = null;
         if(Boolean.valueOf(Context.getAdministrationService().getGlobalProperty("bahmni.enableEmailPrescriptionOption"))) {

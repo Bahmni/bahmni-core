@@ -1,8 +1,10 @@
 package org.bahmni.module.bahmnicore.web.v1_0.controller;
 
 import org.bahmni.module.bahmnicore.contract.monitoring.response.TasksMonitoringResponse;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.openmrs.scheduler.TaskDefinition;
 import org.springframework.stereotype.Controller;
@@ -21,6 +23,9 @@ public class TasksMonitoringController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET)
     @ResponseBody()
     public List<TasksMonitoringResponse> get() {
+        if (!Context.hasPrivilege(PrivilegeConstants.MANAGE_SCHEDULER)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.MANAGE_SCHEDULER);
+        }
         List<TasksMonitoringResponse> allTasks = new ArrayList<>();
 
         Collection<TaskDefinition> scheduledTasks = Context.getSchedulerService().getScheduledTasks();

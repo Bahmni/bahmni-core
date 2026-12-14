@@ -19,6 +19,7 @@ import org.openmrs.module.bahmniemrapi.pivottable.contract.PivotTable;
 import org.openmrs.module.emrapi.encounter.ConceptMapper;
 import org.openmrs.module.emrapi.encounter.domain.EncounterTransaction;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,7 +44,7 @@ import static java.util.Objects.isNull;
 
 @Controller
 @RequestMapping(value = "/rest/" + RestConstants.VERSION_1 + "/bahmnicore/observations/flowSheet")
-public class ObsToObsTabularFlowSheetController {
+public class ObsToObsTabularFlowSheetController extends BaseRestController {
 
     public static final String CONCEPT_DETAILS = "Concept Details";
     private BahmniObsService bahmniObsService;
@@ -88,7 +89,6 @@ public class ObsToObsTabularFlowSheetController {
             @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "enrollment", required = false) String patientProgramUuid,
             @RequestParam(value = "formNames", required = false) List<String> formNames) throws ParseException {
-
         Date startDate = BahmniDateUtil.convertToDate(startDateStr, BahmniDateUtil.DateFormatType.UTC);
         Date endDate = BahmniDateUtil.convertToDate(endDateStr, BahmniDateUtil.DateFormatType.UTC);
 

@@ -3,6 +3,7 @@ package org.bahmni.module.bahmnicore.web.v1_0.controller;
 import org.bahmni.module.bahmnicore.model.BahmniAddressHierarchyEntry;
 import org.bahmni.module.bahmnicore.service.BahmniAddressHierarchyService;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,7 +17,7 @@ import java.util.List;
 
 @Controller
 @RequestMapping(value = "/rest/" + RestConstants.VERSION_1)
-public class BahmniAddressHierarchyController {
+public class BahmniAddressHierarchyController extends BaseRestController {
 
     private BahmniAddressHierarchyService bahmniAddressHierarchyService;
 

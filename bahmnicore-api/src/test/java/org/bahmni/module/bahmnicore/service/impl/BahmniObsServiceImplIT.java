@@ -15,6 +15,7 @@ import org.openmrs.Location;
 import org.openmrs.Obs;
 import org.openmrs.Visit;
 import org.openmrs.api.ConceptService;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.VisitService;
 import org.openmrs.api.context.Context;
@@ -324,5 +325,17 @@ public class BahmniObsServiceImplIT extends BaseIntegrationTest {
     public void shouldRetrieveAllInitalObservationsForPatientProgram() throws Exception {
         List<BahmniObservation> observations = (List<BahmniObservation>) bahmniObsService.getInitialObservationsForPatientProgram("df0foif1-dkcd-475d-b939-6d82327f36a3", Arrays.asList("Systolic"), null);
         assertEquals(1, observations.size());
+    }
+
+    @Test(expected = APIAuthenticationException.class)
+    public void shouldRefuseNumericConceptsForUnauthenticatedCaller() {
+        Context.logout();
+
+        bahmniObsService.getNumericConceptsForPerson("86526ed5-3c11-11de-a0ba-001e378eb67a");
+    }
+
+    @Test
+    public void shouldReturnNumericConceptsForAuthenticatedCaller() {
+        assertNotNull(bahmniObsService.getNumericConceptsForPerson("86526ed5-3c11-11de-a0ba-001e378eb67a"));
     }
 }

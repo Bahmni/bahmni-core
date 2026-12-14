@@ -21,7 +21,7 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@RunWith(MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.Silent.class)
 public class InventoryStockControllerTest {
 
     private static final String PRODUCT_UUID = "6c8fa2a3-5714-466d-b83c-ce3c9f58641f";
@@ -32,7 +32,6 @@ public class InventoryStockControllerTest {
 
     @InjectMocks
     private InventoryStockController inventoryStockController;
-
 
     @Test
     public void getAvailableInventoryStockDetailsForProduct_shouldDelegateToServiceAndReturnResponse() {

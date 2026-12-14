@@ -85,6 +85,7 @@ public class BahmniPatientProfileResourceTest {
     @Before
     public void setUp() throws IOException, java.net.URISyntaxException {
         contextMockedStatic = Mockito.mockStatic(Context.class);
+        contextMockedStatic.when(() -> Context.hasPrivilege(anyString())).thenReturn(true);
         ClassLoader classLoader = getClass().getClassLoader();
         // NOTE: use toURI() rather than the classic `new File(url.getFile())` anti-pattern - the latter breaks here because
         // this checkout's path ("OpenMRS 2.8 Upgrade") contains spaces, which getResource() URL-encodes as %20; new File()

@@ -42,7 +42,6 @@ public class BahmniOrderController extends BaseRestController {
                                  @RequestParam(value = "includeObs", required = false, defaultValue ="true") boolean includeObs,
                                  @RequestParam(value = "locationUuids", required = false) List<String> locationUuids) {
 
-
         if (visitUuid != null) {
             return bahmniOrderService.ordersForVisit(visitUuid, orderTypeUuid, rootConceptNames, MiscUtils.getConceptsForNames(obsIgnoreList, conceptService));
         }

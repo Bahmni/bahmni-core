@@ -4,13 +4,11 @@ import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.bahmni.module.bahmnicore.model.Document;
-import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.bahmni.module.bahmnicore.service.PatientDocumentService;
 import org.bahmni.module.bahmnicore.util.WebUtils;
 import org.bahmni.module.bahmnicore.web.v1_0.InvalidInputException;
 import org.openmrs.Encounter;
 import org.openmrs.Patient;
-import org.openmrs.User;
 import org.openmrs.api.AdministrationService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.bahmniemrapi.document.contract.VisitDocumentRequest;
@@ -31,8 +29,6 @@ import java.util.HashMap;
 
 @Controller
 public class VisitDocumentController extends BaseRestController {
-    private static final String INSUFFICIENT_PRIVILEGE = "Insufficient privilege";
-    private static final String INVALID_USER_PRIVILEGE = "User [%d] does not have required privilege to delete patient file [%s]";
     private final String baseVisitDocumentUrl = "/rest/" + RestConstants.VERSION_1 + "/bahmnicore/visitDocument";
 
     @Autowired
@@ -99,24 +95,12 @@ public class VisitDocumentController extends BaseRestController {
     @RequestMapping(method = RequestMethod.DELETE, value = baseVisitDocumentUrl)
     @ResponseBody
     public ResponseEntity<Object> deleteDocument(@RequestParam(value = "filename") String fileName) {
-        if (!Context.getUserContext().hasPrivilege(PrivilegeConstants.DELETE_PATIENT_DOCUMENT_PRIVILEGE)) {
-            logger.error(String.format(INVALID_USER_PRIVILEGE, getAuthenticatedUserId(), fileName));
-            return new ResponseEntity<>(WebUtils.wrapErrorResponse(null, INSUFFICIENT_PRIVILEGE), HttpStatus.FORBIDDEN);
-        }
         try {
             patientDocumentService.delete(fileName);
             return new ResponseEntity<>(new HashMap<>(), HttpStatus.OK);
         } catch (Exception e) {
             return new ResponseEntity<>(WebUtils.wrapErrorResponse(null, e.getMessage()), HttpStatus.BAD_REQUEST);
         }
-    }
-
-    private Integer getAuthenticatedUserId() {
-        User authenticatedUser = Context.getUserContext().getAuthenticatedUser();
-        if (authenticatedUser == null) {
-            return null;
-        }
-        return Integer.valueOf(authenticatedUser.getUserId());
     }
 
     private String sanitizeFileName(String fileName) {

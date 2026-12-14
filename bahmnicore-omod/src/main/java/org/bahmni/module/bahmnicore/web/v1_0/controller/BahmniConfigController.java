@@ -62,7 +62,11 @@ public class BahmniConfigController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "/{appName}/{configName:.+}")
     @ResponseBody
     public String getConfig(@PathVariable("appName") String appName, @PathVariable(value = "configName") String configName) {
-        return StringEscapeUtils.unescapeJava(bahmniConfigService.get(appName, configName).getConfig());
+        BahmniConfig bahmniConfig = bahmniConfigService.get(appName, configName);
+        if (bahmniConfig == null) {
+            return null;
+        }
+        return StringEscapeUtils.unescapeJava(bahmniConfig.getConfig());
     }
 
     @RequestMapping(method = RequestMethod.GET, value = "all")

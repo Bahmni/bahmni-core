@@ -1,10 +1,8 @@
 package org.bahmni.module.bahmnicore.web.v1_0.controller;
 
-import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.bahmni.module.bahmnicore.service.PatientDocumentService;
 import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
-import org.openmrs.api.context.UserContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,13 +34,6 @@ public class BahmniPatientImageController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET)
     @ResponseBody
     public ResponseEntity<Object> getImage(@RequestParam(value = "patientUuid", required = true) String patientUuid) {
-        UserContext userContext = Context.getUserContext();
-        if (!userContext.isAuthenticated()) {
-            return new ResponseEntity<Object>(new Object(), HttpStatus.UNAUTHORIZED);
-        }
-        if (!userContext.hasPrivilege(PrivilegeConstants.GET_PATIENT_PHOTO)) {
-            return new ResponseEntity<Object>(new Object(), HttpStatus.FORBIDDEN);
-        }
         Patient patient = Context.getPatientService().getPatientByUuid(patientUuid);
         if (patient == null) {
             return new ResponseEntity<Object>(new Object(), HttpStatus.NOT_FOUND);

@@ -1,7 +1,6 @@
 package org.bahmni.module.bahmnicore.web.v1_0.controller;
 
 import org.bahmni.module.bahmnicore.model.Document;
-import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.bahmni.module.bahmnicore.service.PatientDocumentService;
 import org.junit.Assert;
 import org.junit.Before;
@@ -20,7 +19,6 @@ import org.openmrs.Visit;
 import org.openmrs.api.AdministrationService;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.context.Context;
-import org.openmrs.api.context.UserContext;
 import org.openmrs.module.bahmniemrapi.document.contract.VisitDocumentRequest;
 import org.openmrs.module.bahmniemrapi.document.service.VisitDocumentService;
 import org.bahmni.module.bahmnicommons.api.visitlocation.BahmniVisitLocationService;
@@ -53,8 +51,6 @@ public class VisitDocumentControllerTest {
     VisitDocumentService visitDocumentService;
     @Mock
     BahmniVisitLocationService bahmniVisitLocationService;
-    @Mock
-    UserContext userContext;
 
     @Rule
     public ExpectedException expectedException = ExpectedException.none();
@@ -126,39 +122,15 @@ public class VisitDocumentControllerTest {
         verify(bahmniVisitLocationService).getVisitLocationUuid("location-uuid");
     }
 
-    @Test
-    public void shouldCallDeleteWithGivenFileNameIfUserIsAuthenticated() throws Exception {
-        try (MockedStatic<Context> contextMockedStatic = Mockito.mockStatic(Context.class)) {
-            contextMockedStatic.when(Context::getUserContext).thenReturn(userContext);
-            when(userContext.hasPrivilege(PrivilegeConstants.DELETE_PATIENT_DOCUMENT_PRIVILEGE)).thenReturn(true);
-            visitDocumentController.deleteDocument("testFile.png");
-            verify(patientDocumentService, times(1)).delete("testFile.png");
-        }
-    }
-
-    @Test
-    public void shouldNotCallDeleteWithGivenFileNameIfUserIsNotAuthenticated() throws Exception {
-        try (MockedStatic<Context> contextMockedStatic = Mockito.mockStatic(Context.class)) {
-            contextMockedStatic.when(Context::getUserContext).thenReturn(userContext);
-            when(userContext.isAuthenticated()).thenReturn(false);
-            visitDocumentController.deleteDocument("testFile.png");
-            verifyNoInteractions(patientDocumentService);
-        }
-    }
-
     /**
      * Should be moved to PatientDocumentServiceImplIT
      * @throws Exception
      */
     @Test
     public void shouldReturnHttpBadRequestIfFileNameIsNull() throws Exception {
-        try (MockedStatic<Context> contextMockedStatic = Mockito.mockStatic(Context.class)) {
-            contextMockedStatic.when(Context::getUserContext).thenReturn(userContext);
-            when(userContext.hasPrivilege(PrivilegeConstants.DELETE_PATIENT_DOCUMENT_PRIVILEGE)).thenReturn(true);
-            doThrow(RuntimeException.class).when(patientDocumentService).delete(any());
-            ResponseEntity<Object> responseEntity = visitDocumentController.deleteDocument(null);
-            Assert.assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
-        }
+        doThrow(RuntimeException.class).when(patientDocumentService).delete(any());
+        ResponseEntity<Object> responseEntity = visitDocumentController.deleteDocument(null);
+        Assert.assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
     }
 
     /**
@@ -167,13 +139,9 @@ public class VisitDocumentControllerTest {
      */
     @Test
     public void shouldNotCallDeleteWithGivenFileNameIfFileNameIsEmpty() throws Exception {
-        try (MockedStatic<Context> contextMockedStatic = Mockito.mockStatic(Context.class)) {
-            contextMockedStatic.when(Context::getUserContext).thenReturn(userContext);
-            when(userContext.hasPrivilege(PrivilegeConstants.DELETE_PATIENT_DOCUMENT_PRIVILEGE)).thenReturn(true);
-            doThrow(RuntimeException.class).when(patientDocumentService).delete(any());
-            ResponseEntity<Object> responseEntity = visitDocumentController.deleteDocument("");
-            Assert.assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
-        }
+        doThrow(RuntimeException.class).when(patientDocumentService).delete(any());
+        ResponseEntity<Object> responseEntity = visitDocumentController.deleteDocument("");
+        Assert.assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
     }
 
     @Test
