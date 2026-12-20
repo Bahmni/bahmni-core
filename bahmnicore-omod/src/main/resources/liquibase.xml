@@ -4922,4 +4922,17 @@
         <sqlFile path="V1_103_PatientsToAdmitDischargeAdtOrderSql.sql"/>
     </changeSet>
 
+    <changeSet id="bah-5066-patients-to-adt-queues-fulfiller-status-20261127" author="Rohit V">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="orders" columnName="fulfiller_status"/>
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM global_property
+                WHERE property = 'emrapi.sqlSearch.patientsToAdmit'
+                  AND property_value LIKE '%fulfiller_status%';
+            </sqlCheck>
+        </preConditions>
+        <comment>BAH-5066: Re-seed emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer (built on BAH-5197's V1_102/V1_103) to exclude orders already marked fulfiller_status=COMPLETED and to cap each queue to one row per patient identifier, so a patient holding more than one open visit with its own pending ADT order no longer appears more than once. The sqlCheck precondition guards against duplicate re-seeding if this changeset is ever re-run out of band, since an environment that already has this fix applied would otherwise be overwritten with an identical copy of itself for no reason.</comment>
+        <sqlFile path="V1_104_PatientsToAdtQueuesFulfillerStatusSql.sql"/>
+    </changeSet>
+
 </databaseChangeLog>
