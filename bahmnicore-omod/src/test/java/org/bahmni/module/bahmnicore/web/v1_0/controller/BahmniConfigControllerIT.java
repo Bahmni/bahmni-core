@@ -5,6 +5,7 @@ import org.bahmni.module.bahmnicore.web.v1_0.BaseIntegrationTest;
 import org.codehaus.jackson.type.TypeReference;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +37,13 @@ public class BahmniConfigControllerIT extends BaseIntegrationTest {
         String bahmniConfig = handle(newGetRequest("/rest/v1/bahmnicore/config/clinical/app.json")).getContentAsString();
         assertFalse(bahmniConfig.isEmpty());
         assertTrue(bahmniConfig.contains("bahmni.registration"));
+    }
+
+    @Test
+    public void getConfigByPathReturnsEmptyWhenConfigDoesNotExist() throws Exception {
+        MockHttpServletResponse response = handle(newGetRequest("/rest/v1/bahmnicore/config/clinical/nonExistentConfig.json"));
+        assertEquals(200, response.getStatus());
+        assertTrue(response.getContentAsString().isEmpty());
     }
 
     @Test

@@ -12,6 +12,23 @@
 
     <context:component-scan base-package="org.bahmni.module"/>
 
+    <!-- Applies OpenMRS' AuthorizationAdvice to any component-scanned service that declares @Authorized methods,
+         in any module (bahmnicore-api, bahmni-emr-api, admin, ...). Every moduleApplicationContext.xml is merged into
+         the single OpenMRS application context, so this one advisor covers them all and no per-service proxy bean is
+         needed.
+         The advisor is marked as infrastructure by InfrastructureAdvisorRolePostProcessor so that the
+         InfrastructureAdvisorAutoProxyCreator that tx:annotation-driven registers on OpenMRS 2.8.x (which no
+         longer defines DefaultAdvisorAutoProxyCreator) picks it up. Older OpenMRS versions still select it
+         through DefaultAdvisorAutoProxyCreator, which considers every advisor. -->
+    <bean id="authorizedServiceAdvisor" class="org.springframework.aop.support.DefaultPointcutAdvisor">
+        <constructor-arg>
+            <bean class="org.bahmni.module.bahmnicore.security.AuthorizedServicePointcut"/>
+        </constructor-arg>
+        <constructor-arg ref="authorizationInterceptor"/>
+    </bean>
+
+    <bean class="org.bahmni.module.bahmnicore.security.InfrastructureAdvisorRolePostProcessor"/>
+
     <bean id="queryParamStore" class="org.bahmni.module.bahmnicore.service.impl.SqlSearchParamStoreImpl">
         <property name="administrationService" ref="adminService"/>
     </bean>
@@ -245,6 +262,12 @@
         </property>
     </bean>
 
+    <bean id="patientStateTransitionReasonDao" class="org.bahmni.module.bahmnicore.dao.impl.PatientStateTransitionReasonDaoImpl">
+        <property name="sessionFactory">
+            <ref bean="sessionFactory"/>
+        </property>
+    </bean>
+
     <bean id="noteService" class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
         <property name="transactionManager">
             <ref bean="transactionManager"/>
@@ -278,9 +301,21 @@
     <bean id="bahmniOdooClient"
           class="org.bahmni.module.bahmnicore.client.BahmniOdooClient"/>
 
-    <bean id="bahmniStockService"
-          class="org.bahmni.module.bahmnicore.service.impl.InventoryStockServiceImpl">
-        <constructor-arg ref="bahmniOdooClient"/>
+    <bean id="bahmniStockService" class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager">
+            <ref bean="transactionManager"/>
+        </property>
+        <property name="target">
+            <bean class="org.bahmni.module.bahmnicore.service.impl.InventoryStockServiceImpl">
+                <constructor-arg ref="bahmniOdooClient"/>
+            </bean>
+        </property>
+        <property name="preInterceptors">
+            <ref bean="serviceInterceptors"/>
+        </property>
+        <property name="transactionAttributeSource">
+            <ref bean="transactionAttributeSource"/>
+        </property>
     </bean>
 
     <bean parent="serviceContext">

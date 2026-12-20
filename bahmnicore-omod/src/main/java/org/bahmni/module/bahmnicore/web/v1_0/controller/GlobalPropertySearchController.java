@@ -1,7 +1,9 @@
 package org.bahmni.module.bahmnicore.web.v1_0.controller;
 
 import org.openmrs.GlobalProperty;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.AdministrationService;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,9 @@ public class GlobalPropertySearchController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "passwordPolicyProperties")
     @ResponseBody
     public ResponseEntity<HashMap<String, String>> getPasswordPolicies() {
+        if (!Context.isAuthenticated()) {
+            throw new APIAuthenticationException("Authentication required");
+        }
         List<GlobalProperty> allGlobalProperties = administrationService.getAllGlobalProperties();
         HashMap<String, String> passwordPolicyProperties = new HashMap<>();
 

@@ -31,6 +31,7 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingCrudResou
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_8.PatientResource1_8;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_8.PersonResource1_8;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_8.RelationShipTypeResource1_8;
@@ -76,6 +77,11 @@ public class BahmniPatientProfileResource extends DelegatingCrudResource<Patient
     @RequestMapping(method = RequestMethod.POST)
     @ResponseBody
     public ResponseEntity<Object> create(@RequestHeader(value = "Jump-Accepted", required = false) boolean jumpAccepted, @RequestBody SimpleObject propertiesToCreate) throws Exception {
+        if (!Context.hasPrivilege(PrivilegeConstants.ADD_PATIENTS)) {
+            return new ResponseEntity<Object>(RestUtil.wrapErrorResponse(
+                    new APIAuthenticationException("Privileges required: " + PrivilegeConstants.ADD_PATIENTS),
+                    "User is logged in but doesn't have the relevant privilege "), HttpStatus.FORBIDDEN);
+        }
         List identifiers = ((ArrayList) ((LinkedHashMap) propertiesToCreate.get("patient")).get("identifiers"));
         List<Object> jumpSizes = new ArrayList<>();
 
@@ -154,6 +160,11 @@ public class BahmniPatientProfileResource extends DelegatingCrudResource<Patient
     @RequestMapping(method = RequestMethod.POST, value = "/{uuid}")
     @ResponseBody
     public ResponseEntity<Object> update(@PathVariable("uuid") String uuid, @RequestBody SimpleObject propertiesToUpdate) throws Exception {
+        if (!Context.hasPrivilege(PrivilegeConstants.EDIT_PATIENTS)) {
+            return new ResponseEntity<Object>(RestUtil.wrapErrorResponse(
+                    new APIAuthenticationException("Privileges required: " + PrivilegeConstants.EDIT_PATIENTS),
+                    "User is logged in but doesn't have the relevant privilege "), HttpStatus.FORBIDDEN);
+        }
         PatientProfile delegate = null;
         try {
             delegate = mapForUpdatePatient(uuid, propertiesToUpdate);
@@ -185,7 +196,7 @@ public class BahmniPatientProfileResource extends DelegatingCrudResource<Patient
         patientProfile.setRelationships(relationships);
     }
 
-    private PatientProfile mapForCreatePatient(SimpleObject propertiesToCreate) {
+    PatientProfile mapForCreatePatient(SimpleObject propertiesToCreate) {
         final Object patientProperty = propertiesToCreate.get("patient");
         if (propertiesToCreate.get("patient") == null || !(propertiesToCreate.get("patient") instanceof Map)) {
             throw new ConversionException("The patient property is missing");
@@ -202,7 +213,7 @@ public class BahmniPatientProfileResource extends DelegatingCrudResource<Patient
         return delegate;
     }
 
-    private PatientProfile mapForUpdatePatient(String uuid, SimpleObject propertiesToUpdate) {
+    PatientProfile mapForUpdatePatient(String uuid, SimpleObject propertiesToUpdate) {
         if (propertiesToUpdate.get("patient") == null || !(propertiesToUpdate.get("patient") instanceof Map)) {
             throw new ConversionException("The patient property is missing");
         }

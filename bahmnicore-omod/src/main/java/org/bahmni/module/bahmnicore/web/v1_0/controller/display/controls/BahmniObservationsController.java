@@ -157,7 +157,7 @@ public class BahmniObservationsController extends BaseRestController {
                                              @RequestParam(value = "concept", required = false) List<String> rootConceptNames,
                                              @RequestParam(value = "scope", required = false) String scope,
                                              @RequestParam(value = "obsIgnoreList", required = false) List<String> obsIgnoreList) throws ParseException {
-        
+
         Collection<BahmniObservation> observations;
         if (ObjectUtils.equals(scope, LATEST)) {
             observations = bahmniObsService.getLatestObservationsForPatientProgram(patientProgramUuid, rootConceptNames, obsIgnoreList);

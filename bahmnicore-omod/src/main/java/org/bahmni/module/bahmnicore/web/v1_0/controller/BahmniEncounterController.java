@@ -6,8 +6,11 @@ import org.bahmni.module.bahmnicore.service.BahmniEncounterMatchDecisionService;
 import org.bahmni.module.bahmnicore.web.v1_0.VisitClosedException;
 import org.openmrs.Encounter;
 import org.openmrs.Visit;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.OrderEntryException;
+import org.openmrs.api.context.Context;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.openmrs.module.bahmniemrapi.encountertransaction.contract.BahmniEncounterSearchParameters;
 import org.openmrs.module.bahmniemrapi.encountertransaction.contract.BahmniEncounterTransaction;
 import org.openmrs.module.bahmniemrapi.encountertransaction.contract.EncounterMatchRequest;
@@ -70,6 +73,7 @@ public class BahmniEncounterController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "/{uuid}")
     @ResponseBody
     public BahmniEncounterTransaction get(@PathVariable("uuid") String uuid, @RequestParam(value = "includeAll", required = false) Boolean includeAll) {
+        requireGetEncounters();
         EncounterTransaction encounterTransaction = emrEncounterService.getEncounterTransaction(uuid, includeAll);
         return bahmniEncounterTransactionMapper.map(encounterTransaction, includeAll);
     }
@@ -108,6 +112,12 @@ public class BahmniEncounterController extends BaseRestController {
     public BahmniEncounterTransaction update(@RequestBody BahmniEncounterTransaction bahmniEncounterTransaction) {
         setUuidsForObservations(bahmniEncounterTransaction.getObservations());
         return bahmniEncounterTransactionService.save(bahmniEncounterTransaction);
+    }
+
+    private void requireGetEncounters() {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.GET_ENCOUNTERS);
+        }
     }
 
     public BahmniEncounterTransaction get(String encounterUuid) {

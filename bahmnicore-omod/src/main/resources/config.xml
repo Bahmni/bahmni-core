@@ -151,6 +151,7 @@
         Notes.hbm.xml
         NoteType.hbm.xml
         FormDraft.hbm.xml
+        PatientStateTransitionReason.hbm.xml
         </mappingFiles>
     <!-- Internationalization -->
     <!-- All message codes should start with moduleId.* -->

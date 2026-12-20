@@ -33,6 +33,7 @@ public class BahmniOrderControllerTest {
 
     private Patient patient;
     private Concept concept;
+    private BahmniOrderController bahmniOrderController;
 
     @Before
     public void setUp() throws Exception {
@@ -41,6 +42,7 @@ public class BahmniOrderControllerTest {
         patient = new Patient();
         patient.setUuid("patientUuid");
         when(conceptService.getConceptByName("Weight")).thenReturn(concept);
+        bahmniOrderController = new BahmniOrderController(conceptService, bahmniOrderService);
     }
 
     @Test
@@ -54,7 +56,6 @@ public class BahmniOrderControllerTest {
 
         when(bahmniOrderService.ordersForOrderType("patientUuid", Arrays.asList(concept), null, null, "OrderTypeUuid", true, locationUuids)).thenReturn(Arrays.asList(bahmniOrder));
 
-        BahmniOrderController bahmniOrderController = new BahmniOrderController(conceptService, bahmniOrderService);
         List<BahmniOrder> bahmniOrders = bahmniOrderController.get("patientUuid", Arrays.asList("Weight"),"OrderTypeUuid", null, null, null, null, true, locationUuids);
 
         verify(bahmniOrderService, never()).ordersForOrderUuid("patientUuid", Arrays.asList(concept), null, "someUuid");
@@ -71,7 +72,6 @@ public class BahmniOrderControllerTest {
         bahmniOrder.setBahmniObservations(Arrays.asList(obs));
 
         when(bahmniOrderService.ordersForOrderUuid("patientUuid", Arrays.asList(this.concept), null, "OrderUuid")).thenReturn(Arrays.asList(bahmniOrder));
-        BahmniOrderController bahmniOrderController = new BahmniOrderController(conceptService, bahmniOrderService);
         List<BahmniOrder> bahmniOrders = bahmniOrderController.get("patientUuid", Arrays.asList("Weight"), null, null, "OrderUuid", 0, null, true, null);
 
         verify(bahmniOrderService, never()).ordersForOrderType("patientUuid", Arrays.asList(concept), null, null, "someUuid", true, null);
@@ -87,7 +87,6 @@ public class BahmniOrderControllerTest {
         bahmniOrder.setBahmniObservations(Arrays.asList(obs));
 
         when(bahmniOrderService.ordersForVisit("visitUuid", "orderTypeUuid",  Arrays.asList("Weight"), Arrays.asList(concept))).thenReturn(Arrays.asList(bahmniOrder));
-        BahmniOrderController bahmniOrderController = new BahmniOrderController(conceptService, bahmniOrderService);
         List<BahmniOrder> bahmniOrders = bahmniOrderController.get("patientUuid", Arrays.asList("Weight"), "orderTypeUuid", "visitUuid", null, null, Arrays.asList("Weight"), false, null);
 
         verify(bahmniOrderService, never()).ordersForOrderType("patientUuid", Arrays.asList(concept), null, null, "someUuid", true, null);

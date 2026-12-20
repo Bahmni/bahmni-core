@@ -1,7 +1,9 @@
 package org.bahmni.module.bahmnicore.web.v1_0.controller;
 
 import org.bahmni.module.bahmnicommons.api.visitlocation.BahmniVisitLocationService;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.openmrs.Location;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
@@ -29,6 +31,7 @@ public class BahmniVisitLocationController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "/visitLocation/{loginLocationUuid}")
     @ResponseBody
     public HashMap<String, String> getVisitLocationInfo(@PathVariable("loginLocationUuid") String locationUuid ) {
+        requireGetVisits();
         HashMap<String, String> visitLocation = new HashMap<>();
         visitLocation.put("uuid",bahmniVisitLocationService.getVisitLocationUuid(locationUuid));
         return visitLocation;
@@ -37,12 +40,19 @@ public class BahmniVisitLocationController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "/facilityLocation/{locationUuid}")
     @ResponseBody
     public HashMap<String, String> getFacilityVisitLocationInfo(@PathVariable("locationUuid") String locationUuid ) {
+        requireGetVisits();
         Location location = Context.getLocationService().getLocationByUuid(locationUuid);
         HashMap<String, String> facilityVisitLocation = new HashMap<>();
         Location facilityLocation = getParentVisitLocationUuid(location);
         facilityVisitLocation.put("uuid", facilityLocation!=null ? facilityLocation.getUuid() : null);
         facilityVisitLocation.put("name", facilityLocation!=null ? facilityLocation.getName() : null);
         return facilityVisitLocation;
+    }
+
+    private void requireGetVisits() {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_VISITS)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.GET_VISITS);
+        }
     }
 
     private Location getParentVisitLocationUuid(Location location) {

@@ -4,6 +4,7 @@ import org.bahmni.module.admin.concepts.mapper.ConceptSetMapper;
 import org.bahmni.module.admin.csv.models.ConceptRows;
 import org.bahmni.module.referencedata.labconcepts.contract.Concepts;
 import org.bahmni.module.referencedata.labconcepts.service.ReferenceDataConceptService;
+import org.openmrs.annotation.Authorized;
 import org.openmrs.api.APIException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class ConceptSetExporter {
         conceptSetMapper = new ConceptSetMapper();
     }
 
+    @Authorized
     public ConceptRows exportConcepts(String conceptName) {
         Concepts conceptSet = conceptService.getConcept(conceptName);
         if (conceptSet == null) {
