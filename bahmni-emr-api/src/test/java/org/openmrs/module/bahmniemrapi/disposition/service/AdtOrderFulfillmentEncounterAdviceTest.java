@@ -69,8 +69,8 @@ public class AdtOrderFulfillmentEncounterAdviceTest {
     public void shouldDoNothingWhenReturnValueIsNotAnEncounter() throws Exception {
         advice.afterReturning("not-an-encounter", fakeMethod("saveEncounter"), new Object[] {}, null);
 
-        verify(adtOrderFulfillmentService, never()).fulfilBySave(org.mockito.Matchers.any(Encounter.class));
-        verify(adtOrderFulfillmentService, never()).fulfilByVoiding(org.mockito.Matchers.any(Encounter.class));
+        verify(adtOrderFulfillmentService, never()).fulfilBySave(org.mockito.ArgumentMatchers.any(Encounter.class));
+        verify(adtOrderFulfillmentService, never()).fulfilByVoiding(org.mockito.ArgumentMatchers.any(Encounter.class));
     }
 
     @Test
