@@ -238,6 +238,18 @@ public class AdtOrderFulfillmentServiceImplTest {
     }
 
     @Test
+    public void shouldDoNothingWhenDispositionRulesJsonIsMalformed() {
+        when(administrationService.getGlobalProperty("fhir2Extension.adtDispositionRules"))
+                .thenReturn("not-valid-json");
+        Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        verify(orderService, never()).getOrders(any(OrderSearchCriteria.class));
+        verify(orderService, never()).saveOrder(any(Order.class), isNull());
+    }
+
+    @Test
     public void shouldSkipAlreadyCompletedAndVoidedCandidatesWhenFindingPendingOrder() {
         Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
         Patient patient = admissionEncounter.getPatient();
