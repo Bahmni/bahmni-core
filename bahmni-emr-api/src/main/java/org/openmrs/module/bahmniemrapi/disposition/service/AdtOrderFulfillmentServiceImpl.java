@@ -12,6 +12,7 @@ import org.openmrs.Order;
 import org.openmrs.OrderType;
 import org.openmrs.Patient;
 import org.openmrs.Provider;
+import org.openmrs.Visit;
 import org.openmrs.api.AdministrationService;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.OrderService;
@@ -98,7 +99,7 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             return;
         }
 
-        Order pendingOrder = findPendingOrder(patient, adtOrderType, answerConcept);
+        Order pendingOrder = findPendingOrder(patient, adtOrderType, answerConcept, fulfillingEncounter);
         if (pendingOrder != null) {
             // saveOrder() refuses to edit an already-persisted order; this is the sanctioned way
             // to update just the fulfiller status.
@@ -116,13 +117,15 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
         }
     }
 
-    private Order findPendingOrder(Patient patient, OrderType adtOrderType, Concept answerConcept) {
+    private Order findPendingOrder(Patient patient, OrderType adtOrderType, Concept answerConcept,
+                                    Encounter fulfillingEncounter) {
         // OrderSearchCriteria supports searching across all care settings, unlike the
         // getOrders(Patient, CareSetting, OrderType, boolean) overload, which requires one.
         OrderSearchCriteria searchCriteria = new OrderSearchCriteriaBuilder()
                 .setPatient(patient).setOrderTypes(Collections.singletonList(adtOrderType)).setIncludeVoided(false)
                 .build();
         List<Order> candidates = orderService.getOrders(searchCriteria);
+        Visit fulfillingVisit = fulfillingEncounter.getVisit();
         Order mostRecent = null;
         for (Order order : candidates) {
             if (order.getVoided() || order.getAction() == Order.Action.DISCONTINUE) {
@@ -134,11 +137,29 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             if (!answerConcept.equals(order.getConcept())) {
                 continue;
             }
+            if (!isEligibleAcrossVisits(order, fulfillingVisit)) {
+                continue;
+            }
             if (mostRecent == null || effectiveDate(order).after(effectiveDate(mostRecent))) {
                 mostRecent = order;
             }
         }
         return mostRecent;
+    }
+
+    // An order in the same visit as the fulfilling encounter is always eligible. An order in a
+    // different visit is only eligible once that other visit is already closed — otherwise a
+    // Transfer/Discharge encounter in one visit could complete an unrelated, still-active order
+    // from a different concurrently-open visit of the same patient.
+    private boolean isEligibleAcrossVisits(Order order, Visit fulfillingVisit) {
+        Visit orderVisit = order.getEncounter() != null ? order.getEncounter().getVisit() : null;
+        if (orderVisit == null || fulfillingVisit == null) {
+            return true;
+        }
+        if (orderVisit.getVisitId() != null && orderVisit.getVisitId().equals(fulfillingVisit.getVisitId())) {
+            return true;
+        }
+        return orderVisit.getVoided() || orderVisit.getStopDatetime() != null;
     }
 
     private Order buildCompletedOrder(OrderType adtOrderType, Concept answerConcept, Patient patient,

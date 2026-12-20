@@ -76,6 +76,8 @@ public class AdtOrderFulfillmentServiceImplTest {
 
     private Concept undoDischargeAnswerConcept;
 
+    private Concept transferAnswerConcept;
+
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
@@ -93,10 +95,12 @@ public class AdtOrderFulfillmentServiceImplTest {
         admitAnswerConcept = conceptWithEmrapiMapping("ADMIT");
         dischargeAnswerConcept = conceptWithEmrapiMapping("DISCHARGE");
         undoDischargeAnswerConcept = conceptWithEmrapiMapping("UNDO_DISCHARGE");
+        transferAnswerConcept = conceptWithEmrapiMapping("TRANSFER");
         dispositionConcept = new Concept();
         dispositionConcept.addAnswer(new ConceptAnswer(admitAnswerConcept));
         dispositionConcept.addAnswer(new ConceptAnswer(dischargeAnswerConcept));
         dispositionConcept.addAnswer(new ConceptAnswer(undoDischargeAnswerConcept));
+        dispositionConcept.addAnswer(new ConceptAnswer(transferAnswerConcept));
         when(conceptService.getConceptByMapping("Disposition", EMRAPI_SOURCE_NAME)).thenReturn(dispositionConcept);
     }
 
@@ -132,6 +136,14 @@ public class AdtOrderFulfillmentServiceImplTest {
                 .withProvider(new Person(2)).withDatetime(encounterDatetime).build();
     }
 
+    private Encounter encounterOfTypeInVisit(String encounterTypeName, Date encounterDatetime, org.openmrs.Visit visit) {
+        EncounterType encounterType = new EncounterType();
+        encounterType.setName(encounterTypeName);
+        Patient patient = new Patient(new Person(1));
+        return new EncounterBuilder().withEncounterType(encounterType).withPatient(patient.getPerson())
+                .withProvider(new Person(2)).withDatetime(encounterDatetime).withVisit(visit).build();
+    }
+
     private Order pendingOrder(Concept concept, Patient patient) {
         Order order = new Order();
         order.setOrderType(adtOrderType);
@@ -139,6 +151,13 @@ public class AdtOrderFulfillmentServiceImplTest {
         order.setPatient(patient);
         order.setVoided(false);
         order.setAction(Order.Action.NEW);
+        return order;
+    }
+
+    private Order pendingOrderInVisit(Concept concept, Patient patient, org.openmrs.Visit visit) {
+        Order order = pendingOrder(concept, patient);
+        Encounter orderEncounter = new EncounterBuilder().withPatient(patient.getPerson()).withVisit(visit).build();
+        order.setEncounter(orderEncounter);
         return order;
     }
 
@@ -270,5 +289,41 @@ public class AdtOrderFulfillmentServiceImplTest {
         verify(orderService, times(1)).updateOrderFulfillerStatus(genuinelyPendingOrder, Order.FulfillerStatus.COMPLETED, null);
         verify(orderService, never()).updateOrderFulfillerStatus(completedOrder, Order.FulfillerStatus.COMPLETED, null);
         verify(orderService, never()).updateOrderFulfillerStatus(voidedOrder, Order.FulfillerStatus.COMPLETED, null);
+    }
+
+    @Test
+    public void shouldNotCompleteAnOrderFromADifferentStillOpenVisit() {
+        org.openmrs.Visit otherOpenVisit = new org.openmrs.Visit(1);
+        org.openmrs.Visit fulfillingVisit = new org.openmrs.Visit(2);
+
+        Encounter transferEncounter = encounterOfTypeInVisit("TRANSFER", new Date(), fulfillingVisit);
+        Patient patient = transferEncounter.getPatient();
+
+        Order unrelatedPendingTransfer = pendingOrderInVisit(transferAnswerConcept, patient, otherOpenVisit);
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(unrelatedPendingTransfer));
+
+        adtOrderFulfillmentService.fulfilBySave(transferEncounter);
+
+        verify(orderService, never()).updateOrderFulfillerStatus(any(Order.class), eq(Order.FulfillerStatus.COMPLETED),
+                isNull());
+    }
+
+    @Test
+    public void shouldCompleteAnOrderFromADifferentButAlreadyClosedVisit() {
+        org.openmrs.Visit closedVisit = new org.openmrs.Visit(1);
+        closedVisit.setStopDatetime(new Date());
+        org.openmrs.Visit fulfillingVisit = new org.openmrs.Visit(2);
+
+        Encounter admissionEncounter = encounterOfTypeInVisit("ADMISSION", new Date(), fulfillingVisit);
+        Patient patient = admissionEncounter.getPatient();
+
+        Order stalePendingAdmit = pendingOrderInVisit(admitAnswerConcept, patient, closedVisit);
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(stalePendingAdmit));
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        verify(orderService, times(1)).updateOrderFulfillerStatus(stalePendingAdmit, Order.FulfillerStatus.COMPLETED, null);
     }
 }
