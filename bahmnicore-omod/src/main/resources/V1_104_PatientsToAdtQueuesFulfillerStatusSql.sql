@@ -1,19 +1,5 @@
--- BAH-5066: Enhance emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer
--- (seeded by BAH-5197's V1_102/V1_103) with two additive safeguards:
---
---   1. Honour orders.fulfiller_status when it has been explicitly set to COMPLETED by
---      AdtOrderFulfillmentService at the moment a disposition is actually carried out, so a
---      fulfilled order is excluded immediately rather than relying solely on the per-visit
---      encounter-timing check.
---
---   2. Cap each queue to the single most recent qualifying row per patient identifier
---      (ROW_NUMBER() OVER (PARTITION BY identifier ORDER BY ... DESC)), so a patient holding
---      concurrent open visits — each carrying its own pending ADT order — surfaces once, and
---      orders that predate this fix or originate from the legacy disposition-observation
---      migration and may never receive a fulfiller_status are still correctly deduplicated.
---
--- Both safeguards are additive on top of V1_102/V1_103's existing query logic; no prior
--- behaviour is removed.
+-- BAH-5066: emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer now honour
+-- orders.fulfiller_status and dedupe to one row per patient identifier.
 
 DELETE FROM global_property
 WHERE property IN (

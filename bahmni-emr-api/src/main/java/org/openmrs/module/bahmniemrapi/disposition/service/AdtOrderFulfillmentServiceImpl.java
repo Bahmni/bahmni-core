@@ -34,12 +34,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Reads fhir2Extension.adtOrderTypeName and fhir2Extension.adtDispositionRules — the same global
- * properties fhir2-addl-extension's DispositionOrderTypeResolverImpl/OpenmrsAppContext already
- * treat as authoritative — via the generic AdministrationService rather than a compile-time
- * dependency on that module, matching how the rest of bahmni-core already reads global
- * properties owned by other modules (e.g. BahmniEncounterTransactionServiceImpl reading
- * "bahmni.visitMatcher").
+ * Reads fhir2Extension.adtOrderTypeName and fhir2Extension.adtDispositionRules via
+ * AdministrationService rather than a compile-time dependency on fhir2-addl-extension.
  */
 @Service
 public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentService {
@@ -52,11 +48,7 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
 
     private static final String EMRAPI_CONCEPT_SOURCE_NAME = "org.openmrs.module.emrapi";
 
-    // ADMIT and UNDO_DISCHARGE must only ever complete a genuinely pre-existing order — the
-    // whole premise of a patient being queue-visible for these is that one was placed from
-    // apps-frontend first. DISCHARGE/TRANSFER done directly in Bed Management with nothing
-    // ordered first is normal and expected, so those are allowed to auto-create (see
-    // buildCompletedOrder). Matches AdtOrderFulfillmentService's documented contract.
+    // ADMIT/UNDO_DISCHARGE must already exist as an order; DISCHARGE/TRANSFER can auto-create one.
     private static final Set<String> CODES_NEVER_AUTO_CREATED =
             new HashSet<>(Arrays.asList("ADMIT", "UNDO_DISCHARGE"));
 
@@ -108,11 +100,8 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
 
         Order pendingOrder = findPendingOrder(patient, adtOrderType, answerConcept);
         if (pendingOrder != null) {
-            // orderService.saveOrder() refuses outright to touch an already-persisted order
-            // (throws Order.cannot.edit.existing — orders are immutable once saved). Fulfiller
-            // status is core's one sanctioned exception to that, same mechanism a lab/pharmacy
-            // order uses to report a result back; it only updates fulfillerStatus, not
-            // encounter/dateActivated, which stay as when the order was originally placed.
+            // saveOrder() refuses to edit an already-persisted order; this is the sanctioned way
+            // to update just the fulfiller status.
             orderService.updateOrderFulfillerStatus(pendingOrder, Order.FulfillerStatus.COMPLETED, null);
             return;
         }
@@ -128,9 +117,8 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
     }
 
     private Order findPendingOrder(Patient patient, OrderType adtOrderType, Concept answerConcept) {
-        // getOrders(Patient, CareSetting, OrderType, boolean) rejects a null CareSetting outright
-        // (OrderServiceImpl throws "CareSetting is required") — the OrderSearchCriteria overload
-        // is the one that actually supports searching across all care settings.
+        // OrderSearchCriteria supports searching across all care settings, unlike the
+        // getOrders(Patient, CareSetting, OrderType, boolean) overload, which requires one.
         OrderSearchCriteria searchCriteria = new OrderSearchCriteriaBuilder()
                 .setPatient(patient).setOrderTypes(Collections.singletonList(adtOrderType)).setIncludeVoided(false)
                 .build();
@@ -216,9 +204,8 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
     }
 
     /**
-     * @param byVoiding true to return codes whose rule has fulfilledByVoiding=true (Undo
-     *            Discharge voids a DISCHARGE encounter), false for codes fulfilled by this
-     *            encounter type simply being saved (everything else)
+     * @param byVoiding true for codes fulfilled by voiding this encounter type, false for codes
+     *            fulfilled by it simply being saved
      */
     private Set<String> codesFulfilledByEncounterType(String encounterTypeName, boolean byVoiding) {
         Set<String> codes = new HashSet<>();

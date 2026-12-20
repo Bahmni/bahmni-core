@@ -154,9 +154,6 @@ public class AdtOrderFulfillmentServiceImplTest {
 
         adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
 
-        // orderService.saveOrder() refuses to edit an already-persisted order, so completion
-        // goes through updateOrderFulfillerStatus() instead — it only ever touches
-        // fulfillerStatus, not encounter/dateActivated.
         verify(orderService, times(1)).updateOrderFulfillerStatus(pendingAdmitOrder, Order.FulfillerStatus.COMPLETED, null);
         verify(orderService, never()).saveOrder(eq(pendingAdmitOrder), isNull());
     }
@@ -168,8 +165,6 @@ public class AdtOrderFulfillmentServiceImplTest {
 
         when(orderService.getOrders(excludingVoided()))
                 .thenReturn(new ArrayList<Order>());
-        // Deliberately stubbed so that, if the ADMIT-never-auto-creates guard were missing,
-        // buildCompletedOrder() would succeed and this test would fail for the right reason.
         when(orderService.getCareSettingByName(CareSetting.CareSettingType.OUTPATIENT.toString()))
                 .thenReturn(new CareSetting());
 

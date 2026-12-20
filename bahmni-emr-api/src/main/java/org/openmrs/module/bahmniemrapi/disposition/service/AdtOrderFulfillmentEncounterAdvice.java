@@ -8,20 +8,9 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 /**
- * Fires after EncounterService.saveEncounter()/voidEncounter() actually complete, regardless of
- * caller — FHIR (Bed Management) or the old-clinic bahmniencounter REST path alike.
- *
- * A SaveHandler/VoidHandler was tried first, but RequiredDataAdvice (which drives them) is a
- * plain MethodBeforeAdvice — it runs handle() BEFORE the triggering encounter is actually
- * persisted. AdtOrderFulfillmentService needs to save new Order rows referencing that encounter
- * when auto-completing a direct Discharge/Transfer with nothing pending, which Hibernate rejects
- * as a reference to a still-transient instance until the encounter genuinely has an id. An
- * AfterReturningAdvice runs inside the same transaction/session right after the real save/void
- * returns — same established pattern as
- * org.bahmni.module.bahmnicore.events.advice.EncounterAdvice, wired the same way via
- * config.xml's <advicePoint> on EncounterService. Like EncounterAdvice, the module-level AOP
- * wiring instantiates this via its no-arg constructor (not Spring), so the collaborator is
- * resolved once there via Context, same as EncounterAdvice resolves its event publisher.
+ * Fires after EncounterService.saveEncounter()/voidEncounter() actually persist, so new Order
+ * rows can reference the encounter without Hibernate rejecting it as still-transient. Wired via
+ * config.xml's <advicePoint> on EncounterService, same pattern as EncounterAdvice.
  */
 public class AdtOrderFulfillmentEncounterAdvice implements AfterReturningAdvice {
 
