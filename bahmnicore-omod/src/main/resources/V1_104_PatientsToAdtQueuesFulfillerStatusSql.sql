@@ -81,11 +81,16 @@ VALUES (
           and not exists (
             select 1 from orders ord_later
             join order_type ot_later on ord_later.order_type_id = ot_later.order_type_id
+            join concept c_later on ord_later.concept_id = c_later.concept_id
+            join concept_name cn_later on c_later.concept_id = cn_later.concept_id and cn_later.concept_name_type = "FULLY_SPECIFIED" and cn_later.voided = 0
             join encounter e_later on ord_later.encounter_id = e_later.encounter_id
             join visit v_later on e_later.visit_id = v_later.visit_id
             where v_later.patient_id = v2.patient_id and ord_later.voided = 0
+              and ord_later.order_action <> ''DISCONTINUE''
               and ot_later.name = ''ADT Order''
-              and ifnull(ord_later.fulfiller_status, '''') <> ''COMPLETED''
+              and cn_later.name in (''Admit Patient'', ''Undo Discharge'')
+              and v_later.location_id = v2.location_id
+              and (ifnull(ord_later.fulfiller_status, '''') = ''COMPLETED'' or ord_later.auto_expire_date is null or ord_later.auto_expire_date > now())
               and ifnull(ord_later.date_activated, ord_later.date_created) > ifnull(ord.date_activated, ord.date_created)
           )
 ) combined
@@ -178,7 +183,6 @@ VALUES (
             JOIN encounter e_later ON ord_later.encounter_id = e_later.encounter_id
             WHERE e_later.visit_id = v2.visit_id AND ord_later.voided = 0
               AND ord_later.order_action <> ''DISCONTINUE'' AND ord_later.date_stopped IS NULL
-              AND ifnull(ord_later.fulfiller_status, '''') <> ''COMPLETED''
               AND ot_later.name = ''ADT Order''
               AND cn_later.name IN (''Admit Patient'', ''Undo Discharge'')
               AND ifnull(ord_later.date_activated, ord_later.date_created) > ifnull(ord.date_activated, ord.date_created)
