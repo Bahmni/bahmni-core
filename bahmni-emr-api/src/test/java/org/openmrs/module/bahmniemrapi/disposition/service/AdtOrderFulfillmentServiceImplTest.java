@@ -326,4 +326,23 @@ public class AdtOrderFulfillmentServiceImplTest {
 
         verify(orderService, times(1)).updateOrderFulfillerStatus(stalePendingAdmit, Order.FulfillerStatus.COMPLETED, null);
     }
+
+    @Test
+    public void shouldNotCreateADuplicateOrderWhenEncounterIsResavedAfterAlreadyBeingFulfilled() {
+        Date encounterDatetime = new Date();
+        Encounter dischargeEncounter = encounterOfType("DISCHARGE", encounterDatetime);
+        Patient patient = dischargeEncounter.getPatient();
+
+        Order alreadyCompletedOrder = pendingOrder(dischargeAnswerConcept, patient);
+        alreadyCompletedOrder.setEncounter(dischargeEncounter);
+        alreadyCompletedOrder.setFulfillerStatus(Order.FulfillerStatus.COMPLETED);
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(alreadyCompletedOrder));
+
+        adtOrderFulfillmentService.fulfilBySave(dischargeEncounter);
+
+        verify(orderService, never()).saveOrder(any(Order.class), isNull());
+        verify(orderService, never()).updateOrderFulfillerStatus(any(Order.class), eq(Order.FulfillerStatus.COMPLETED),
+                isNull());
+    }
 }

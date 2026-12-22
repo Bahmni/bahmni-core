@@ -78,8 +78,16 @@ public class AdtOrderFulfillmentEncounterAdviceTest {
         AdtOrderFulfillmentEncounterAdvice adviceWithoutService = new AdtOrderFulfillmentEncounterAdvice(null);
         Encounter encounter = new Encounter();
 
-        // Should not throw, even with no AdtOrderFulfillmentService registered.
         adviceWithoutService.afterReturning(encounter, fakeMethod("saveEncounter"), new Object[] { encounter }, null);
+    }
+
+    @Test
+    public void shouldNotPropagateAnExceptionFromTheFulfillmentService() throws Exception {
+        Encounter encounter = new Encounter();
+        encounter.setUuid("some-uuid");
+        org.mockito.Mockito.doThrow(new RuntimeException("boom")).when(adtOrderFulfillmentService).fulfilBySave(encounter);
+
+        advice.afterReturning(encounter, fakeMethod("saveEncounter"), new Object[] { encounter }, null);
     }
 
     private Method fakeMethod(String name) throws NoSuchMethodException {

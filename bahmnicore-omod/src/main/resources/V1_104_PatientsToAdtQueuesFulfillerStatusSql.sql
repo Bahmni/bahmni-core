@@ -86,7 +86,7 @@ VALUES (
             join encounter e_later on ord_later.encounter_id = e_later.encounter_id
             join visit v_later on e_later.visit_id = v_later.visit_id
             where v_later.patient_id = v2.patient_id and ord_later.voided = 0
-              and ord_later.order_action <> ''DISCONTINUE''
+              and ord_later.order_action <> ''DISCONTINUE'' and ord_later.date_stopped is null
               and ot_later.name = ''ADT Order''
               and cn_later.name in (''Admit Patient'', ''Undo Discharge'')
               and v_later.location_id = v2.location_id
@@ -272,6 +272,17 @@ VALUES (
             WHERE ae2.visit_id = v2.visit_id AND ae2.voided = 0
               AND aet2.name IN (''TRANSFER'', ''DISCHARGE'')
               AND ae2.encounter_datetime > ifnull(ord.date_activated, ord.date_created)
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orders ord_later2
+            JOIN order_type ot_later2 ON ord_later2.order_type_id = ot_later2.order_type_id
+            JOIN concept_name cn_later2 ON ord_later2.concept_id = cn_later2.concept_id AND cn_later2.concept_name_type = "FULLY_SPECIFIED" AND cn_later2.voided is FALSE
+            JOIN encounter e_later2 ON ord_later2.encounter_id = e_later2.encounter_id
+            WHERE e_later2.visit_id = v2.visit_id AND ord_later2.voided = 0
+              AND ord_later2.order_action <> ''DISCONTINUE'' AND ord_later2.date_stopped IS NULL
+              AND ot_later2.name = ''ADT Order''
+              AND cn_later2.name = ''Transfer Patient''
+              AND ifnull(ord_later2.date_activated, ord_later2.date_created) > ifnull(ord.date_activated, ord.date_created)
           )
 ) combined
 ) deduped WHERE rn = 1',

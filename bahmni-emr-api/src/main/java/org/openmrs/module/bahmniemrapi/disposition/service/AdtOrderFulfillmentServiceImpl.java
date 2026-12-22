@@ -59,6 +59,10 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
 
     private final AdministrationService administrationService;
 
+    private volatile String cachedRulesJson;
+
+    private volatile JsonNode cachedRules;
+
     @Autowired
     public AdtOrderFulfillmentServiceImpl(OrderService orderService, ConceptService conceptService,
                                            @Qualifier("adminService") AdministrationService administrationService) {
@@ -99,7 +103,9 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             return;
         }
 
-        Order pendingOrder = findPendingOrder(patient, adtOrderType, answerConcept, fulfillingEncounter);
+        List<Order> candidates = getCandidateOrders(patient, adtOrderType);
+
+        Order pendingOrder = findPendingOrder(candidates, answerConcept, fulfillingEncounter);
         if (pendingOrder != null) {
             // saveOrder() refuses to edit an already-persisted order; this is the sanctioned way
             // to update just the fulfiller status.
@@ -111,20 +117,26 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             return;
         }
 
+        if (alreadyFulfilledByThisEncounter(candidates, answerConcept, fulfillingEncounter)) {
+            return;
+        }
+
         Order newOrder = buildCompletedOrder(adtOrderType, answerConcept, patient, fulfillingEncounter);
         if (newOrder != null) {
             orderService.saveOrder(newOrder, null);
         }
     }
 
-    private Order findPendingOrder(Patient patient, OrderType adtOrderType, Concept answerConcept,
-                                    Encounter fulfillingEncounter) {
+    private List<Order> getCandidateOrders(Patient patient, OrderType adtOrderType) {
         // OrderSearchCriteria supports searching across all care settings, unlike the
         // getOrders(Patient, CareSetting, OrderType, boolean) overload, which requires one.
         OrderSearchCriteria searchCriteria = new OrderSearchCriteriaBuilder()
                 .setPatient(patient).setOrderTypes(Collections.singletonList(adtOrderType)).setIncludeVoided(false)
                 .build();
-        List<Order> candidates = orderService.getOrders(searchCriteria);
+        return orderService.getOrders(searchCriteria);
+    }
+
+    private Order findPendingOrder(List<Order> candidates, Concept answerConcept, Encounter fulfillingEncounter) {
         Visit fulfillingVisit = fulfillingEncounter.getVisit();
         Order mostRecent = null;
         for (Order order : candidates) {
@@ -145,6 +157,19 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             }
         }
         return mostRecent;
+    }
+
+    private boolean alreadyFulfilledByThisEncounter(List<Order> candidates, Concept answerConcept,
+                                                     Encounter fulfillingEncounter) {
+        for (Order order : candidates) {
+            if (order.getVoided() || !answerConcept.equals(order.getConcept())) {
+                continue;
+            }
+            if (order.getEncounter() != null && fulfillingEncounter.getUuid().equals(order.getEncounter().getUuid())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // An order in the same visit as the fulfilling encounter is always eligible. An order in a
@@ -257,8 +282,14 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
         if (!StringUtils.hasText(json)) {
             return null;
         }
+        if (json.equals(cachedRulesJson)) {
+            return cachedRules;
+        }
         try {
-            return new ObjectMapper().readTree(json);
+            JsonNode parsed = new ObjectMapper().readTree(json);
+            cachedRulesJson = json;
+            cachedRules = parsed;
+            return parsed;
         }
         catch (Exception e) {
             return null;

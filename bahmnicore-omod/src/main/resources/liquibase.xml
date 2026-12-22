@@ -7659,7 +7659,7 @@ VALUES ('emrapi.sqlSearch.activePatientsWithLabOrders',
                   AND property_value LIKE '%fulfiller_status%';
             </sqlCheck>
         </preConditions>
-        <comment>BAH-5066: Re-seed emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer (built on BAH-5197's V1_102/V1_103) to exclude orders already marked fulfiller_status=COMPLETED and to cap each queue to one row per patient identifier, so a patient holding more than one open visit with its own pending ADT order no longer appears more than once. The sqlCheck precondition checks all three GPs together, not just patientsToAdmit, so a partially-applied environment (e.g. only one GP manually edited) still gets the other two re-seeded instead of being skipped entirely.</comment>
+        <comment>BAH-5066: Re-seed emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer (built on BAH-5197's V1_102/V1_103) to exclude orders already marked fulfiller_status=COMPLETED and to cap each queue to one row per patient identifier, so a patient holding more than one open visit with its own pending ADT order no longer appears more than once. The sqlCheck precondition checks all three GPs together, not just patientsToAdmit, so a partially-applied environment (e.g. only one GP manually edited) still gets the other two re-seeded instead of being skipped entirely. patientsToAdmit's scheduled-order branch exempts orders in still-open visits from bahmni.admitOrder.visibilityWindowDays entirely (the window only applies once the visit has closed), by design.</comment>
         <sqlFile path="V1_104_PatientsToAdtQueuesFulfillerStatusSql.sql"/>
     </changeSet>
 
