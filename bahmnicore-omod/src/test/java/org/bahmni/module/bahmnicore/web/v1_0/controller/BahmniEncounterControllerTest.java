@@ -11,6 +11,7 @@ import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.Encounter;
 import org.openmrs.Visit;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.OrderEntryException;
 import org.openmrs.api.context.Context;
@@ -224,5 +225,30 @@ public class BahmniEncounterControllerTest {
 
         assertEquals("ERR_001", result.getErrorCode());
         assertEquals("Something went wrong", result.getErrorMessage());
+    }
+
+    @Test
+    public void get_shouldReturnEncounterTransactionWhenUserHasGetEncountersPrivilege() {
+        bahmniEncounterController = new BahmniEncounterController(encounterService, emrEncounterService, null,
+                bahmniEncounterTransactionService, bahmniEncounterTransactionMapper, null);
+
+        EncounterTransaction encounterTransaction = new EncounterTransaction();
+        encounterTransaction.setEncounterUuid("encounter-uuid");
+        BahmniEncounterTransaction expected = new BahmniEncounterTransaction(encounterTransaction);
+        when(emrEncounterService.getEncounterTransaction("encounter-uuid", false)).thenReturn(encounterTransaction);
+        when(bahmniEncounterTransactionMapper.map(encounterTransaction, false)).thenReturn(expected);
+
+        BahmniEncounterTransaction actual = bahmniEncounterController.get("encounter-uuid", false);
+
+        assertEquals("encounter-uuid", actual.getEncounterUuid());
+    }
+
+    @Test(expected = APIAuthenticationException.class)
+    public void get_shouldThrowWhenUserLacksGetEncountersPrivilege() {
+        contextMockedStatic.when(() -> Context.hasPrivilege(anyString())).thenReturn(false);
+        bahmniEncounterController = new BahmniEncounterController(encounterService, emrEncounterService, null,
+                bahmniEncounterTransactionService, bahmniEncounterTransactionMapper, null);
+
+        bahmniEncounterController.get("encounter-uuid", false);
     }
 }

@@ -232,6 +232,34 @@ public class ServiceAuthorizationAnnotationsTest {
         assertFalse(pointcut.getClassFilter().matches(InventoryStockServiceImpl.class));
     }
 
+    @Test
+    public void pointcutMatchesWhenOnlyTheTargetImplementationDeclaresTheAnnotation() throws NoSuchMethodException {
+        Method interfaceMethod = AnnotatedOnlyOnImplementation.class.getMethod("annotatedOnlyOnImplementation");
+        assertFalse(interfaceMethod.isAnnotationPresent(Authorized.class));
+        assertTrue(pointcut.matches(interfaceMethod, AnnotatedOnlyOnImplementationImpl.class));
+    }
+
+    @Test
+    public void pointcutDoesNotMatchWithoutATargetClass() throws NoSuchMethodException {
+        Method unannotatedMethod = Unannotated.class.getMethod("unannotated");
+        assertFalse(pointcut.matches(unannotatedMethod, null));
+    }
+
+    private interface AnnotatedOnlyOnImplementation {
+        void annotatedOnlyOnImplementation();
+    }
+
+    private static class AnnotatedOnlyOnImplementationImpl implements AnnotatedOnlyOnImplementation {
+        @Override
+        @Authorized(PrivilegeConstants.GET_VISITS)
+        public void annotatedOnlyOnImplementation() {
+        }
+    }
+
+    private interface Unannotated {
+        void unannotated();
+    }
+
     private static void assertAllMethodsAuthorized(Class<?> service, String... expectedPrivileges) {
         Method[] methods = service.getDeclaredMethods();
         assertTrue("expected at least one method on " + service.getSimpleName(), methods.length > 0);
