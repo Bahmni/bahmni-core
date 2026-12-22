@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Reads fhir2Extension.adtOrderTypeName and fhir2Extension.adtDispositionRules via
@@ -71,7 +72,7 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
         }
     }
 
-    private volatile RulesCacheEntry rulesCacheEntry;
+    private final AtomicReference<RulesCacheEntry> rulesCacheEntry = new AtomicReference<>();
 
     @Autowired
     public AdtOrderFulfillmentServiceImpl(OrderService orderService, ConceptService conceptService,
@@ -292,13 +293,13 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
         if (!StringUtils.hasText(json)) {
             return null;
         }
-        RulesCacheEntry cached = rulesCacheEntry;
+        RulesCacheEntry cached = rulesCacheEntry.get();
         if (cached != null && json.equals(cached.json)) {
             return cached.rules;
         }
         try {
             JsonNode parsed = new ObjectMapper().readTree(json);
-            rulesCacheEntry = new RulesCacheEntry(json, parsed);
+            rulesCacheEntry.set(new RulesCacheEntry(json, parsed));
             return parsed;
         }
         catch (Exception e) {
