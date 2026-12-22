@@ -50,6 +50,8 @@ public class AdtOrderFulfillmentEncounterAdvice implements AfterReturningAdvice 
                 Context.addProxyPrivilege(PrivilegeConstants.GET_ORDERS);
                 Context.addProxyPrivilege(PrivilegeConstants.ADD_ORDERS);
                 Context.addProxyPrivilege(PrivilegeConstants.EDIT_ORDERS);
+                Context.addProxyPrivilege(PrivilegeConstants.GET_ORDER_TYPES);
+                Context.addProxyPrivilege(PrivilegeConstants.GET_CARE_SETTINGS);
             }
             if (SAVE_METHOD.equals(method.getName())) {
                 if (encounter.getVoided()) {
@@ -70,6 +72,8 @@ public class AdtOrderFulfillmentEncounterAdvice implements AfterReturningAdvice 
                 Context.removeProxyPrivilege(PrivilegeConstants.GET_ORDERS);
                 Context.removeProxyPrivilege(PrivilegeConstants.ADD_ORDERS);
                 Context.removeProxyPrivilege(PrivilegeConstants.EDIT_ORDERS);
+                Context.removeProxyPrivilege(PrivilegeConstants.GET_ORDER_TYPES);
+                Context.removeProxyPrivilege(PrivilegeConstants.GET_CARE_SETTINGS);
             }
         }
     }

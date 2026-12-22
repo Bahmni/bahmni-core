@@ -282,6 +282,7 @@ VALUES (
               AND ord_later2.order_action <> ''DISCONTINUE'' AND ord_later2.date_stopped IS NULL
               AND ot_later2.name = ''ADT Order''
               AND cn_later2.name = ''Transfer Patient''
+              AND (ifnull(ord_later2.fulfiller_status, '''') = ''COMPLETED'' or ord_later2.auto_expire_date is null or ord_later2.auto_expire_date > now())
               AND ifnull(ord_later2.date_activated, ord_later2.date_created) > ifnull(ord.date_activated, ord.date_created)
           )
 ) combined
