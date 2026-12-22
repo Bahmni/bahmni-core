@@ -269,6 +269,42 @@ public class AdtOrderFulfillmentServiceImplTest {
     }
 
     @Test
+    public void shouldReuseParsedDispositionRulesWhenGlobalPropertyValueIsUnchanged() {
+        Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
+        Patient patient = admissionEncounter.getPatient();
+
+        Order pendingAdmitOrder = pendingOrder(admitAnswerConcept, patient);
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(pendingAdmitOrder));
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        verify(orderService, times(2)).updateOrderFulfillerStatus(pendingAdmitOrder, Order.FulfillerStatus.COMPLETED,
+                null);
+    }
+
+    @Test
+    public void shouldReparseDispositionRulesWhenGlobalPropertyValueChanges() {
+        Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
+        Patient patient = admissionEncounter.getPatient();
+
+        Order pendingAdmitOrder = pendingOrder(admitAnswerConcept, patient);
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(pendingAdmitOrder));
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        when(administrationService.getGlobalProperty("fhir2Extension.adtDispositionRules"))
+                .thenReturn("{\"ADMIT\":{\"fulfilledByEncounterTypes\":[\"CONSULTATION\"]}}");
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        verify(orderService, times(1)).updateOrderFulfillerStatus(pendingAdmitOrder, Order.FulfillerStatus.COMPLETED,
+                null);
+    }
+
+    @Test
     public void shouldSkipAlreadyCompletedAndVoidedCandidatesWhenFindingPendingOrder() {
         Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
         Patient patient = admissionEncounter.getPatient();

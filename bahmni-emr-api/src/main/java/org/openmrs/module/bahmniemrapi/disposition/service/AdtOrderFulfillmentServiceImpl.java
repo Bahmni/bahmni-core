@@ -59,9 +59,19 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
 
     private final AdministrationService administrationService;
 
-    private volatile String cachedRulesJson;
+    private static final class RulesCacheEntry {
 
-    private volatile JsonNode cachedRules;
+        private final String json;
+
+        private final JsonNode rules;
+
+        private RulesCacheEntry(String json, JsonNode rules) {
+            this.json = json;
+            this.rules = rules;
+        }
+    }
+
+    private volatile RulesCacheEntry rulesCacheEntry;
 
     @Autowired
     public AdtOrderFulfillmentServiceImpl(OrderService orderService, ConceptService conceptService,
@@ -282,13 +292,13 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
         if (!StringUtils.hasText(json)) {
             return null;
         }
-        if (json.equals(cachedRulesJson)) {
-            return cachedRules;
+        RulesCacheEntry cached = rulesCacheEntry;
+        if (cached != null && json.equals(cached.json)) {
+            return cached.rules;
         }
         try {
             JsonNode parsed = new ObjectMapper().readTree(json);
-            cachedRulesJson = json;
-            cachedRules = parsed;
+            rulesCacheEntry = new RulesCacheEntry(json, parsed);
             return parsed;
         }
         catch (Exception e) {
