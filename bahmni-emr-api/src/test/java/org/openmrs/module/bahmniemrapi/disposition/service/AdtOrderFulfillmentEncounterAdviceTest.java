@@ -2,9 +2,13 @@ package org.openmrs.module.bahmniemrapi.disposition.service;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.Encounter;
+import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 
 import java.lang.reflect.Method;
 
@@ -88,6 +92,29 @@ public class AdtOrderFulfillmentEncounterAdviceTest {
         org.mockito.Mockito.doThrow(new RuntimeException("boom")).when(adtOrderFulfillmentService).fulfilBySave(encounter);
 
         advice.afterReturning(encounter, fakeMethod("saveEncounter"), new Object[] { encounter }, null);
+    }
+
+    @Test
+    public void shouldProxyOrderPrivilegesWhileFulfillingWhenASessionIsOpen() throws Exception {
+        try (MockedStatic<Context> contextMockedStatic = Mockito.mockStatic(Context.class)) {
+            contextMockedStatic.when(Context::isSessionOpen).thenReturn(true);
+            Encounter encounter = new Encounter();
+            encounter.setVoided(false);
+
+            advice.afterReturning(encounter, fakeMethod("saveEncounter"), new Object[] { encounter }, null);
+
+            verify(adtOrderFulfillmentService).fulfilBySave(encounter);
+            contextMockedStatic.verify(() -> Context.addProxyPrivilege(PrivilegeConstants.GET_ORDERS));
+            contextMockedStatic.verify(() -> Context.addProxyPrivilege(PrivilegeConstants.ADD_ORDERS));
+            contextMockedStatic.verify(() -> Context.addProxyPrivilege(PrivilegeConstants.EDIT_ORDERS));
+            contextMockedStatic.verify(() -> Context.addProxyPrivilege(PrivilegeConstants.GET_ORDER_TYPES));
+            contextMockedStatic.verify(() -> Context.addProxyPrivilege(PrivilegeConstants.GET_CARE_SETTINGS));
+            contextMockedStatic.verify(() -> Context.removeProxyPrivilege(PrivilegeConstants.GET_ORDERS));
+            contextMockedStatic.verify(() -> Context.removeProxyPrivilege(PrivilegeConstants.ADD_ORDERS));
+            contextMockedStatic.verify(() -> Context.removeProxyPrivilege(PrivilegeConstants.EDIT_ORDERS));
+            contextMockedStatic.verify(() -> Context.removeProxyPrivilege(PrivilegeConstants.GET_ORDER_TYPES));
+            contextMockedStatic.verify(() -> Context.removeProxyPrivilege(PrivilegeConstants.GET_CARE_SETTINGS));
+        }
     }
 
     private Method fakeMethod(String name) throws NoSuchMethodException {
