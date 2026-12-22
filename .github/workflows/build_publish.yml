@@ -1,7 +1,7 @@
 name: Build and Publish package
 on:
   push:
-    branches: [ master ]
+    branches: [ 3.1.x-java8 ]
   workflow_dispatch:
 
 jobs:
