@@ -7,6 +7,7 @@ import org.bahmni.module.admin.csv.exporter.ConceptSetExporter;
 import org.bahmni.module.admin.csv.models.ConceptRow;
 import org.bahmni.module.admin.csv.models.ConceptRows;
 import org.bahmni.module.admin.csv.models.ConceptSetRow;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,13 +35,24 @@ public class AdminExportController extends BaseRestController {
     public void export(HttpServletResponse response, @RequestParam(value = "conceptName", required = true) String conceptName) {
         try {
             ConceptRows conceptRows = conceptSetExporter.exportConcepts(conceptName);
-            createZipFile(response, conceptRows);
             response.setContentType("application/zip");
-            response.setHeader("Content-Disposition", "attachment; filename=\"" + conceptName + ".zip" + "\"");
+            response.setHeader("Content-Disposition", "attachment; filename=\"" + safeFileName(conceptName) + "\"");
+            createZipFile(response, conceptRows);
             response.flushBuffer();
+        } catch (APIAuthenticationException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("Could not upload file", e);
         }
+    }
+
+    /**
+     * The concept name comes straight from the request and ends up in the Content-Disposition header, so keep only
+     * characters that cannot break out of the quoted filename, inject another header, or traverse a path.
+     */
+    private String safeFileName(String conceptName) {
+        String safeName = conceptName == null ? "" : conceptName.replaceAll("[^A-Za-z0-9 ._-]", "_").trim();
+        return (safeName.isEmpty() ? "conceptset" : safeName) + ".zip";
     }
 
     private void createZipFile(HttpServletResponse response, ConceptRows conceptRows) throws java.io.IOException {

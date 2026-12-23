@@ -6,6 +6,7 @@ import org.bahmni.module.referencedata.labconcepts.contract.Concepts;
 import org.bahmni.module.referencedata.labconcepts.service.ReferenceDataConceptService;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.APIException;
+import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +21,7 @@ public class ConceptSetExporter {
         conceptSetMapper = new ConceptSetMapper();
     }
 
-    @Authorized
+    @Authorized(PrivilegeConstants.GET_CONCEPTS)
     public ConceptRows exportConcepts(String conceptName) {
         Concepts conceptSet = conceptService.getConcept(conceptName);
         if (conceptSet == null) {
