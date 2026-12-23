@@ -24,6 +24,15 @@ public class BahmniCoreModuleConfig implements ModuleAppConfig {
                 "concept.reasonForDeath",
                 "bahmni.relationshipTypeMap",
                 "bahmni.primaryIdentifierType",
-                "bahmni.duplicateCheckExtensions.allowedDomains");
+                "bahmni.duplicateCheckExtensions.allowedDomains",
+                "bahmni.encountersession.duration",
+                "bahmni.formDraft.discardOnSave",
+                "bahmni.forms.hyperlink.allowedDomains",
+                "allergy.concept.noKnownAllergyUuid",
+                "allergy.concept.otherNonCoded",
+                "allergy.concept.severity.mild",
+                "allergy.concept.severity.moderate",
+                "allergy.concept.severity.severe",
+                "fhir2Extension.telecomAttributeTypeMap"); // TODO move to fhir2-ext module when it declares the bahmni-commons dependency
     }
 }

@@ -2,6 +2,7 @@ package org.bahmni.module.bahmnicore.web.v1_0.controller.search;
 
 import org.bahmni.module.bahmnicore.dao.PersonAttributeDao;
 import org.bahmni.module.bahmnicore.model.ResultList;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -10,7 +11,6 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
-import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 
 import java.util.Arrays;
 
@@ -36,7 +36,7 @@ public class PersonAttributeSearchControllerTest {
 		controller = new PersonAttributeSearchController(personAttributeDao);
 		contextMockedStatic = Mockito.mockStatic(Context.class);
 	}
-
+	
 	@After
 	public void tearDown() {
 		contextMockedStatic.close();

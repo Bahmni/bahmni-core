@@ -248,6 +248,24 @@ public class PatientDocumentServiceImplTest {
     }
 
     @Test
+    public void shouldRejectVideoFormatThatOnlyContainsASupportedFormat() throws Exception {
+        try (MockedStatic<BahmniCoreProperties> bahmniCorePropertiesMockedStatic = Mockito.mockStatic(BahmniCoreProperties.class);
+             MockedStatic<FileUtils> fileUtilsMockedStatic = Mockito.mockStatic(FileUtils.class)) {
+            bahmniCorePropertiesMockedStatic.when(() -> BahmniCoreProperties.getProperty("bahmnicore.documents.baseDirectory")).thenReturn(temporaryFolder.getRoot().getAbsolutePath());
+
+            expectedException.expect(VideoFormatNotSupportedException.class);
+            expectedException.expectMessage("The video format 'avi.groovy' is not supported");
+
+            patientDocumentService = new PatientDocumentServiceImpl();
+            try {
+                patientDocumentService.saveDocument(1, "Consultation", "videoContent", "avi.groovy", "video", "file-name");
+            } finally {
+                fileUtilsMockedStatic.verify(() -> FileUtils.writeByteArrayToFile(any(File.class), any(byte[].class)), times(0));
+            }
+        }
+    }
+
+    @Test
     public void shouldSavePDF() throws Exception {
         try (MockedStatic<BahmniCoreProperties> bahmniCorePropertiesMockedStatic = Mockito.mockStatic(BahmniCoreProperties.class);
              MockedStatic<FileUtils> fileUtilsMockedStatic = Mockito.mockStatic(FileUtils.class)) {

@@ -37,6 +37,10 @@ public class SqlSearchServiceImplTest {
         logger.debug("logging initialized");
     }
 
+    private static final String QUERY_WITH_DEFAULT = "emrapi.sqlGet.wardsListDetails";
+    private static final String QUERY_WITHOUT_DEFAULT = "emrapi.sqlSearch.activePatients";
+    private static final String OVERRIDE_PROPERTY = QUERY_WITH_DEFAULT + SqlSearchServiceImpl.QUERY_PRIVILEGE_SUFFIX;
+
     @Mock
     private AdministrationService administrationService;
     @Mock
@@ -66,7 +70,7 @@ public class SqlSearchServiceImplTest {
         when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY)).thenReturn(null);
 
         assertEquals(singletonList(PrivilegeConstants.GET_PATIENTS),
-                sqlSearchService.requiredPrivilegesFor("emrapi.sqlSearch.activePatients"));
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITHOUT_DEFAULT));
     }
 
     @Test
@@ -87,7 +91,7 @@ public class SqlSearchServiceImplTest {
                 .thenReturn("emrapi.sqlSearch.drugStock=View Drug Stock");
 
         assertEquals(singletonList(PrivilegeConstants.GET_PATIENTS),
-                sqlSearchService.requiredPrivilegesFor("emrapi.sqlSearch.activePatients"));
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITHOUT_DEFAULT));
     }
 
     @Test
@@ -100,19 +104,71 @@ public class SqlSearchServiceImplTest {
     }
 
     @Test
+    public void shouldRequireTheShippedDefaultForQueriesThatExposeClinicalDetail() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn(null);
+        when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY)).thenReturn(null);
+
+        assertEquals(singletonList(PrivilegeConstants.GET_OBS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
+    public void shouldLetThePerQueryOverrideReplaceTheShippedDefault() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn(PrivilegeConstants.GET_VISITS);
+
+        assertEquals(singletonList(PrivilegeConstants.GET_VISITS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
+    public void shouldLetThePerQueryOverrideReplaceThePrivilegeMap() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn(PrivilegeConstants.GET_VISITS);
+        when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY))
+                .thenReturn(QUERY_WITH_DEFAULT + "=Get Orders");
+
+        assertEquals(singletonList(PrivilegeConstants.GET_VISITS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
+    public void shouldTreatABlankPerQueryOverrideAsUnset() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn("   ");
+        when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY)).thenReturn(null);
+
+        assertEquals(singletonList(PrivilegeConstants.GET_OBS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
+    public void shouldTrimThePerQueryOverrideBeforeCheckingIt() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn("  Get Orders  ");
+
+        assertEquals(singletonList(PrivilegeConstants.GET_ORDERS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
+    public void shouldLetThePerQueryOverrideOptAQueryOutWithGetPatients() {
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn(PrivilegeConstants.GET_PATIENTS);
+
+        assertEquals(singletonList(PrivilegeConstants.GET_PATIENTS),
+                sqlSearchService.requiredPrivilegesFor(QUERY_WITH_DEFAULT));
+    }
+
+    @Test
     public void shouldRefuseSearchWhenUnauthenticated() {
         contextMockedStatic.when(Context::isAuthenticated).thenReturn(false);
         when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY))
                 .thenReturn(null);
 
         try {
-            sqlSearchService.search("emrapi.sqlSearch.activePatients", anyParams());
+            sqlSearchService.search(QUERY_WITHOUT_DEFAULT, anyParams());
             fail("expected APIAuthenticationException");
         } catch (APIAuthenticationException expected) {
             // refused as intended
         }
 
-        verify(administrationService, never()).getGlobalProperty("emrapi.sqlSearch.activePatients");
+        verify(administrationService, never()).getGlobalProperty(QUERY_WITHOUT_DEFAULT);
     }
 
     @Test
@@ -122,14 +178,30 @@ public class SqlSearchServiceImplTest {
                 .thenReturn(null);
 
         try {
-            sqlSearchService.search("emrapi.sqlSearch.activePatients", anyParams());
+            sqlSearchService.search(QUERY_WITHOUT_DEFAULT, anyParams());
             fail("expected APIAuthenticationException");
         } catch (APIAuthenticationException expected) {
             // refused as intended
         }
 
         // the caller must not learn the query text, or even that the query exists
-        verify(administrationService, never()).getGlobalProperty("emrapi.sqlSearch.activePatients");
+        verify(administrationService, never()).getGlobalProperty(QUERY_WITHOUT_DEFAULT);
+    }
+
+    @Test
+    public void shouldRefuseSearchWhenCallerLacksTheShippedDefault() {
+        contextMockedStatic.when(() -> Context.hasPrivilege(PrivilegeConstants.GET_OBS)).thenReturn(false);
+        when(administrationService.getGlobalProperty(OVERRIDE_PROPERTY)).thenReturn(null);
+        when(administrationService.getGlobalProperty(SqlSearchServiceImpl.PRIVILEGE_MAP_PROPERTY)).thenReturn(null);
+
+        try {
+            sqlSearchService.search(QUERY_WITH_DEFAULT, anyParams());
+            fail("expected APIAuthenticationException");
+        } catch (APIAuthenticationException expected) {
+            // refused as intended
+        }
+
+        verify(administrationService, never()).getGlobalProperty(QUERY_WITH_DEFAULT);
     }
 
     @Test

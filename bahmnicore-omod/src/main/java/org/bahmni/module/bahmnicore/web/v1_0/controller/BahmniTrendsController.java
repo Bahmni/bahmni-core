@@ -6,8 +6,11 @@ import org.bahmni.module.bahmnicore.service.BahmniObsService;
 import org.openmrs.Concept;
 import org.openmrs.ConceptNumeric;
 import org.openmrs.Obs;
+import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,6 +39,9 @@ public class BahmniTrendsController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET)
     @ResponseBody
     public List<PersonObservationData> get(@RequestParam(value = "patientUUID", required = true) String patientUUID) {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_OBS)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.GET_OBS);
+        }
         List<Obs> obsForPerson = personObsService.getObsForPerson(patientUUID);
         List<PersonObservationData> observationDataList = new ArrayList<>();
         for (Obs obs : obsForPerson) {
@@ -52,6 +58,9 @@ public class BahmniTrendsController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "concepts")
     @ResponseBody
     public List<ConceptData> getConceptsfor(@RequestParam(value = "patientUUID", required = true) String patientUUID) {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_OBS)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.GET_OBS);
+        }
         List<Concept> numericConcepts = personObsService.getNumericConceptsForPerson(patientUUID);
         List<ConceptData> conceptDataList = new ArrayList<>();
         for (Concept concept : numericConcepts){

@@ -26,6 +26,17 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 public class SqlSearchServiceImpl implements SqlSearchService {
+    static final String QUERY_PRIVILEGE_SUFFIX = ".privilege";
+
+    // Queries that expose clinical detail beyond patient identity need a domain privilege on top of
+    // Get Patients. A deployment can override one with the global property "<queryId>.privilege".
+    private static final Map<String, String> DEFAULT_QUERY_PRIVILEGES = new HashMap<>();
+    static {
+        DEFAULT_QUERY_PRIVILEGES.put("emrapi.sqlGet.wardsListDetails", PrivilegeConstants.GET_OBS);
+        DEFAULT_QUERY_PRIVILEGES.put("bedManagement.sqlGet.patientListForAdmissionLocation", PrivilegeConstants.GET_OBS);
+        DEFAULT_QUERY_PRIVILEGES.put("emrapi.sqlSearch.toAcknowledgeNotes", PrivilegeConstants.GET_ORDERS);
+    }
+
     private AdministrationService administrationService;
     private SqlSearchParamStoreImpl searchParamStore;
 
@@ -70,6 +81,67 @@ public class SqlSearchServiceImpl implements SqlSearchService {
         }
     }
 
+    // Get Patients is also declared by SqlSearchService.search's @Authorized annotation; this check
+    // runs first so a caller without the privilege never reaches the saved query text.
+    void assertCallerMayRun(String queryId) {
+        if (!Context.isAuthenticated()) {
+            throw new APIAuthenticationException("Authentication required to run sql search queries");
+        }
+        List<String> requiredPrivileges = requiredPrivilegesFor(queryId);
+        for (String privilege : requiredPrivileges) {
+            if (!hasPrivilege(privilege)) {
+                logger.warn(String.format("Denied SQL search '%s': missing privilege '%s'", queryId, privilege));
+                throw new APIAuthenticationException("Privileges required to run query " + queryId
+                        + ": " + String.join(", ", requiredPrivileges));
+            }
+        }
+    }
+
+    List<String> requiredPrivilegesFor(String queryId) {
+        // 1. A single query can be overridden on its own with "<queryId>.privilege".
+        List<String> overridden = splitPrivileges(administrationService.getGlobalProperty(queryId + QUERY_PRIVILEGE_SUFFIX));
+        if (!overridden.isEmpty()) {
+            return overridden;
+        }
+        // 2. A deployment can map many queries at once with bahmni.sqlSearch.privilegeMap.
+        String privilegeMap = administrationService.getGlobalProperty(PRIVILEGE_MAP_PROPERTY);
+        if (StringUtils.isNotBlank(privilegeMap)) {
+            for (String entry : privilegeMap.split("[;\\r\\n]+")) {
+                String[] parts = entry.split("=", 2);
+                if (parts.length == 2 && queryId.equals(parts[0].trim())) {
+                    List<String> privileges = splitPrivileges(parts[1]);
+                    // A matching entry that names no privilege falls back to the safe default
+                    // rather than allowing every caller.
+                    if (!privileges.isEmpty()) {
+                        return privileges;
+                    }
+                }
+            }
+        }
+        // 3. Queries that expose clinical detail beyond patient identity.
+        String domainPrivilege = DEFAULT_QUERY_PRIVILEGES.get(queryId);
+        if (domainPrivilege != null) {
+            return Collections.singletonList(domainPrivilege);
+        }
+        // 4. Safe default.
+        return DEFAULT_REQUIRED_PRIVILEGES;
+    }
+
+    private static List<String> splitPrivileges(String value) {
+        if (StringUtils.isBlank(value)) {
+            return Collections.emptyList();
+        }
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toList());
+    }
+
+    // Seam so the policy is unit-testable without booting an OpenMRS Context.
+    boolean hasPrivilege(String privilege) {
+        return Context.hasPrivilege(privilege);
+    }
+
     private void debugPrintQueryParams(String queryId, Map<String, String[]> mergedParams) {
         logger.debug(String.format("Query Params for %s : %s", queryId,
             mergedParams.entrySet().stream()
@@ -82,38 +154,6 @@ public class SqlSearchServiceImpl implements SqlSearchService {
         String query = administrationService.getGlobalProperty(queryId);
         if (query == null) throw new RuntimeException("No such query:" + queryId);
         return query;
-    }
-
-    void assertCallerMayRun(String queryId) {
-        if (!Context.isAuthenticated()) {
-            throw new APIAuthenticationException("Authentication required to run sql search queries");
-        }
-        List<String> requiredPrivileges = requiredPrivilegesFor(queryId);
-        for (String privilege : requiredPrivileges) {
-            if (!Context.hasPrivilege(privilege)) {
-                throw new APIAuthenticationException("Privileges required to run query " + queryId
-                        + ": " + String.join(", ", requiredPrivileges));
-            }
-        }
-    }
-
-    List<String> requiredPrivilegesFor(String queryId) {
-        String privilegeMap = administrationService.getGlobalProperty(PRIVILEGE_MAP_PROPERTY);
-        if (StringUtils.isNotBlank(privilegeMap)) {
-            for (String entry : privilegeMap.split("[;\\r\\n]+")) {
-                String[] parts = entry.split("=", 2);
-                if (parts.length == 2 && queryId.equals(parts[0].trim())) {
-                    List<String> privileges = Arrays.stream(parts[1].split(","))
-                            .map(String::trim)
-                            .filter(StringUtils::isNotBlank)
-                            .collect(Collectors.toList());
-                    // A matching entry that names no privilege falls back to the safe default
-                    // rather than allowing every caller.
-                    return privileges.isEmpty() ? DEFAULT_REQUIRED_PRIVILEGES : privileges;
-                }
-            }
-        }
-        return DEFAULT_REQUIRED_PRIVILEGES;
     }
 
     private Map<String, String[]> conditionallyAddVisitLocation(Map<String, String[]> params) {

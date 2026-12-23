@@ -7,10 +7,13 @@ import org.openmrs.Encounter;
 import org.openmrs.Visit;
 import org.openmrs.VisitAttribute;
 import org.openmrs.api.VisitService;
+import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.bahmniemrapi.encountertransaction.contract.BahmniEncounterTransaction;
 import org.openmrs.module.bahmniemrapi.encountertransaction.service.BahmniEncounterTransactionService;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
+import org.bahmni.module.bahmnicore.security.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +65,9 @@ public class BahmniVisitController extends BaseRestController {
     @RequestMapping(method = RequestMethod.GET, value = "summary")
     @ResponseBody
     public VisitSummary getVisitInfo(@RequestParam(value = "visitUuid") String visitUuid) {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_VISITS)) {
+            throw new APIAuthenticationException("Privileges required: " + PrivilegeConstants.GET_VISITS);
+        }
         Visit visit = bahmniVisitService.getVisitSummary(visitUuid);
         if (visit != null) {
             List<Encounter> admitAndDischargeEncounters = null;

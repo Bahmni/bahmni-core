@@ -11,7 +11,7 @@ public enum VideoFormatsForThumbnailGeneration {
 
 	public static boolean isFormatSupported(String givenFormat) {
 		for (VideoFormatsForThumbnailGeneration format : VideoFormatsForThumbnailGeneration.values()) {
-			if (givenFormat.toUpperCase().contains(format.value))
+			if (format.value.equalsIgnoreCase(givenFormat))
 				return true;
 		}
 		return false;

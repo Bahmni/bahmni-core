@@ -8,9 +8,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.openmrs.api.AdministrationService;
 import org.openmrs.api.context.Context;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -21,6 +23,8 @@ public class SqlSearchControllerTest {
 
     @Mock
     private SqlSearchService sqlSearchService;
+    @Mock
+    private AdministrationService administrationService;
     @InjectMocks
     private SqlSearchController controller;
 
@@ -50,5 +54,12 @@ public class SqlSearchControllerTest {
         controller.search("emrapi.sqlSearch.drugStock", new MockHttpServletRequest());
 
         verify(sqlSearchService).search(eq("emrapi.sqlSearch.drugStock"), anyMap());
+    }
+
+    @Test
+    public void shouldReadAGlobalPropertyThroughTheAdministrationService() {
+        when(administrationService.getGlobalProperty("mrs.genders")).thenReturn("{\"M\":\"Male\"}");
+
+        assertEquals("{\"M\":\"Male\"}", controller.retrieve("mrs.genders"));
     }
 }

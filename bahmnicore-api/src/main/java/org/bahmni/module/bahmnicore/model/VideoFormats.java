@@ -12,7 +12,7 @@ public enum VideoFormats {
 
     public static boolean isFormatSupported(String givenFormat) {
         for (VideoFormats format : VideoFormats.values()) {
-            if (givenFormat.toUpperCase().contains(format.value))
+            if (format.value.equalsIgnoreCase(givenFormat))
                 return true;
         }
         return false;
