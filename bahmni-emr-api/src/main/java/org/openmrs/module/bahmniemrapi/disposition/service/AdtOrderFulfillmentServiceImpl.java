@@ -132,7 +132,7 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             return;
         }
 
-        Order newOrder = buildCompletedOrder(adtOrderType, answerConcept, patient, fulfillingEncounter);
+        Order newOrder = buildCompletedOrder(adtOrderType, answerConcept, patient, fulfillingEncounter, candidates);
         if (newOrder != null) {
             orderService.saveOrder(newOrder, null);
         }
@@ -205,15 +205,18 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
     }
 
     private Order buildCompletedOrder(OrderType adtOrderType, Concept answerConcept, Patient patient,
-                                       Encounter fulfillingEncounter) {
+                                       Encounter fulfillingEncounter, List<Order> candidates) {
         Provider orderer = firstActiveProvider(fulfillingEncounter);
-        CareSetting outpatient = orderService.getCareSettingByName(CareSetting.CareSettingType.OUTPATIENT.toString());
-        if (orderer == null || outpatient == null) {
+        CareSetting careSetting = mostRecentCareSetting(candidates);
+        if (careSetting == null) {
+            careSetting = orderService.getCareSettingByName(CareSetting.CareSettingType.OUTPATIENT.toString());
+        }
+        if (orderer == null || careSetting == null) {
             return null;
         }
         Order order = new Order();
         order.setAction(Order.Action.NEW);
-        order.setCareSetting(outpatient);
+        order.setCareSetting(careSetting);
         order.setOrderType(adtOrderType);
         order.setConcept(answerConcept);
         order.setPatient(patient);
@@ -319,5 +322,18 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
 
     private static Date effectiveDate(Order order) {
         return order.getDateActivated() != null ? order.getDateActivated() : order.getDateCreated();
+    }
+
+    private static CareSetting mostRecentCareSetting(List<Order> candidates) {
+        Order mostRecent = null;
+        for (Order order : candidates) {
+            if (order.getCareSetting() == null) {
+                continue;
+            }
+            if (mostRecent == null || effectiveDate(order).after(effectiveDate(mostRecent))) {
+                mostRecent = order;
+            }
+        }
+        return mostRecent == null ? null : mostRecent.getCareSetting();
     }
 }

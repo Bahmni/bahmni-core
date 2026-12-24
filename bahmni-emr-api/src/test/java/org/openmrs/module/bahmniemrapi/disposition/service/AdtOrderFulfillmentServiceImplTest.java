@@ -231,6 +231,34 @@ public class AdtOrderFulfillmentServiceImplTest {
     }
 
     @Test
+    public void shouldDeriveCareSettingFromTheMostRecentExistingAdtOrderWhenAutoCreating() {
+        Date encounterDatetime = new Date();
+        Encounter dischargeEncounter = encounterOfType("DISCHARGE", encounterDatetime);
+        Patient patient = dischargeEncounter.getPatient();
+
+        CareSetting inpatient = new CareSetting();
+        Order olderOrder = pendingOrder(admitAnswerConcept, patient);
+        olderOrder.setCareSetting(new CareSetting());
+        olderOrder.setDateActivated(new Date(encounterDatetime.getTime() - 20000));
+        olderOrder.setFulfillerStatus(Order.FulfillerStatus.COMPLETED);
+
+        Order mostRecentOrder = pendingOrder(undoDischargeAnswerConcept, patient);
+        mostRecentOrder.setCareSetting(inpatient);
+        mostRecentOrder.setDateActivated(new Date(encounterDatetime.getTime() - 10000));
+        mostRecentOrder.setFulfillerStatus(Order.FulfillerStatus.COMPLETED);
+
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(olderOrder, mostRecentOrder));
+
+        adtOrderFulfillmentService.fulfilBySave(dischargeEncounter);
+
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderService, times(1)).saveOrder(orderCaptor.capture(), isNull());
+        assertEquals(inpatient, orderCaptor.getValue().getCareSetting());
+        verify(orderService, never()).getCareSettingByName(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     public void shouldMarkPendingUndoDischargeOrderFulfilledWhenDischargeEncounterIsVoided() {
         Date voidDatetime = new Date();
         Encounter dischargeEncounter = encounterOfType("DISCHARGE", new Date(voidDatetime.getTime() - 100000));
