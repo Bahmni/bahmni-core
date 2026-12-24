@@ -239,4 +239,8 @@
         <point>org.openmrs.api.EncounterService</point>
         <class>org.bahmni.module.bahmnicore.events.advice.EncounterAdvice</class>
     </advice>
+    <advice>
+        <point>org.openmrs.api.EncounterService</point>
+        <class>org.openmrs.module.bahmniemrapi.disposition.service.AdtOrderFulfillmentEncounterAdvice</class>
+    </advice>
 </module>

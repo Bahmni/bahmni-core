@@ -7650,6 +7650,19 @@ VALUES ('emrapi.sqlSearch.activePatientsWithLabOrders',
         <sqlFile path="V1_103_PatientsToAdmitDischargeAdtOrderSql.sql"/>
     </changeSet>
 
+    <changeSet id="bah-5066-patients-to-adt-queues-fulfiller-status-20261127" author="Rohit V">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="orders" columnName="fulfiller_status"/>
+            <sqlCheck expectedResult="1">
+                SELECT CASE WHEN COUNT(*) &lt; 3 THEN 1 ELSE 0 END FROM global_property
+                WHERE property IN ('emrapi.sqlSearch.patientsToAdmit', 'emrapi.sqlSearch.patientsToDischarge', 'emrapi.sqlSearch.patientsToTransfer')
+                  AND property_value LIKE '%fulfiller_status%';
+            </sqlCheck>
+        </preConditions>
+        <comment>BAH-5066: Re-seed emrapi.sqlSearch.patientsToAdmit/patientsToDischarge/patientsToTransfer (built on BAH-5197's V1_102/V1_103) to exclude orders already marked fulfiller_status=COMPLETED and to cap each queue to one row per patient identifier, so a patient holding more than one open visit with its own pending ADT order no longer appears more than once. The sqlCheck precondition checks all three GPs together, not just patientsToAdmit, so a partially-applied environment (e.g. only one GP manually edited) still gets the other two re-seeded instead of being skipped entirely. patientsToAdmit's scheduled-order branch exempts orders in still-open visits from bahmni.admitOrder.visibilityWindowDays entirely (the window only applies once the visit has closed), by design.</comment>
+        <sqlFile path="V1_104_PatientsToAdtQueuesFulfillerStatusSql.sql"/>
+    </changeSet>
+
     <changeSet id="bahmni-core-patient-state-transition-reason-20261130" author="Jeevananth">
         <preConditions onFail="MARK_RAN">
             <not>
