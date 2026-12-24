@@ -157,6 +157,12 @@ public class AdtOrderFulfillmentServiceImpl implements AdtOrderFulfillmentServic
             if (order.getFulfillerStatus() == Order.FulfillerStatus.COMPLETED) {
                 continue;
             }
+            if (order.getDateStopped() != null) {
+                continue;
+            }
+            if (order.getAutoExpireDate() != null && order.getAutoExpireDate().before(new Date())) {
+                continue;
+            }
             if (!answerConcept.equals(order.getConcept())) {
                 continue;
             }

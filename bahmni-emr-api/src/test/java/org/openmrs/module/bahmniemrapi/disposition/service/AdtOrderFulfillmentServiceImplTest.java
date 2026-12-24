@@ -328,6 +328,29 @@ public class AdtOrderFulfillmentServiceImplTest {
     }
 
     @Test
+    public void shouldSkipStoppedAndExpiredCandidatesWhenFindingPendingOrder() {
+        Encounter admissionEncounter = encounterOfType("ADMISSION", new Date());
+        Patient patient = admissionEncounter.getPatient();
+
+        Order stoppedOrder = pendingOrder(admitAnswerConcept, patient);
+        stoppedOrder.setDateStopped(new Date());
+
+        Order expiredOrder = pendingOrder(admitAnswerConcept, patient);
+        expiredOrder.setAutoExpireDate(new Date(System.currentTimeMillis() - 86400000L));
+
+        Order genuinelyPendingOrder = pendingOrder(admitAnswerConcept, patient);
+
+        when(orderService.getOrders(excludingVoided()))
+                .thenReturn(Arrays.asList(stoppedOrder, expiredOrder, genuinelyPendingOrder));
+
+        adtOrderFulfillmentService.fulfilBySave(admissionEncounter);
+
+        verify(orderService, times(1)).updateOrderFulfillerStatus(genuinelyPendingOrder, Order.FulfillerStatus.COMPLETED, null);
+        verify(orderService, never()).updateOrderFulfillerStatus(stoppedOrder, Order.FulfillerStatus.COMPLETED, null);
+        verify(orderService, never()).updateOrderFulfillerStatus(expiredOrder, Order.FulfillerStatus.COMPLETED, null);
+    }
+
+    @Test
     public void shouldNotCompleteAnOrderFromADifferentStillOpenVisit() {
         org.openmrs.Visit otherOpenVisit = new org.openmrs.Visit(1);
         org.openmrs.Visit fulfillingVisit = new org.openmrs.Visit(2);

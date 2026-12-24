@@ -71,6 +71,7 @@ VALUES (
             where ve2.patient_id = v2.patient_id and ae2.voided = 0
               and aet2.name in (''ADMISSION'', ''DISCHARGE'')
               and ae2.encounter_datetime > ifnull(ord.date_activated, ord.date_created)
+              and (ve2.visit_id = v2.visit_id or ve2.voided = 1 or ve2.date_stopped is not null)
           )
           and not (cn2.name = ''Undo Discharge'' and exists (
             select 1 from encounter ve
@@ -88,7 +89,7 @@ VALUES (
             where v_later.patient_id = v2.patient_id and ord_later.voided = 0
               and ord_later.order_action <> ''DISCONTINUE'' and ord_later.date_stopped is null
               and ot_later.name = ''ADT Order''
-              and cn_later.name in (''Admit Patient'', ''Undo Discharge'')
+              and cn_later.name in (''Admit Patient'', ''Undo Discharge'', ''Discharge Patient'')
               and v_later.location_id = v2.location_id
               and (ifnull(ord_later.fulfiller_status, '''') = ''COMPLETED'' or ord_later.auto_expire_date is null or ord_later.auto_expire_date > now())
               and ifnull(ord_later.date_activated, ord_later.date_created) > ifnull(ord.date_activated, ord.date_created)
@@ -185,6 +186,7 @@ VALUES (
               AND ord_later.order_action <> ''DISCONTINUE'' AND ord_later.date_stopped IS NULL
               AND ot_later.name = ''ADT Order''
               AND cn_later.name IN (''Admit Patient'', ''Undo Discharge'')
+              AND (ifnull(ord_later.fulfiller_status, '''') = ''COMPLETED'' or ord_later.auto_expire_date is null or ord_later.auto_expire_date > now())
               AND ifnull(ord_later.date_activated, ord_later.date_created) > ifnull(ord.date_activated, ord.date_created)
           )
 ) combined
